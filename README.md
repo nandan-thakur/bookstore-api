@@ -25,7 +25,9 @@ Open a terminal at the `bookstore-api` repository root and start the API.
 
 The API listens on `http://localhost:8080`. H2 creates the schema and loads the 20 sample books on startup.
 
-> **Important (in-memory database):** All registered user accounts, shopping carts, and completed orders are stored in memory only. Every time the backend restarts, all runtime data is lost and only the 20 sample books from `data.sql` are reloaded. The JWT signing key is also generated fresh on each startup, so restarting the API invalidates previously issued access tokens.
+> **Important (in-memory database):** All registered user accounts, shopping carts, and completed orders are stored in memory only. Every time the backend restarts, all runtime data is lost and only the 20 sample books from `data.sql` are reloaded. The HS256 JWT signing key is loaded from `app.jwt.secret` (override `JWT_SECRET` in production; a local-development fallback is configured in `application.yaml`).
+
+Interactive API documentation (Swagger UI) is available at `http://localhost:8080/swagger-ui.html` (OpenAPI spec at `/v3/api-docs`).
 
 On macOS or Linux, use `./mvnw` in place of `.\mvnw.cmd`.
 
@@ -42,7 +44,9 @@ On macOS or Linux, use `./mvnw` in place of `.\mvnw.cmd`.
 | PUT | `/api/cart/items/{bookId}` | Bearer token | 200 — cart after replacing an item's quantity |
 | DELETE | `/api/cart/items/{bookId}` | Bearer token | 204 — item removed |
 | POST | `/api/orders` | Bearer token | 201 — order confirmation and Location header |
+| GET | `/api/orders` | Bearer token | 200 — the user's saved orders, newest first |
 | GET | `/api/orders/{orderId}` | Bearer token | 200 — the user's saved order summary |
+| GET | `/swagger-ui.html` | Public | 200 — Swagger UI (`springdoc-openapi` `3.3.0`) |
 
 Example:
 

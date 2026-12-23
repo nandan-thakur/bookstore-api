@@ -17,3 +17,8 @@ spring:
 
 server:
   port: 8080
+
+app:
+  jwt:
+    # Override JWT_SECRET in production; this fallback is for local development only.
+    secret: ${JWT_SECRET:MK8zq8NlpWfXTP1Cu1zZn2nYPNNFUelqMZsWN6xgPBw=}

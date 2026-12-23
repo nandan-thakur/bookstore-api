@@ -51,6 +51,13 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public List<OrderResponse> getOrders(String email) {
+        return orderRepository.findByOwnerEmailOrderByCreatedAtDesc(email).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public OrderResponse getOrder(String email, Long orderId) {
         return orderRepository.findByIdAndOwnerEmail(orderId, email)
                 .map(this::toResponse)

@@ -147,7 +147,42 @@ class OrderIntegrationTest {
     }
 
     @Test
+    void listsAuthenticatedUsersOrdersNewestFirst() throws Exception {
+        String otherToken = registerAndLogin();
+
+        mockMvc.perform(get("/api/orders").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        addItem(token, cleanCodeId, 1);
+        String firstResponse = checkout(token)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Number firstId = JsonPath.read(firstResponse, "$.id");
+
+        Thread.sleep(5);
+        addItem(token, effectiveJavaId, 2);
+        String secondResponse = checkout(token)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Number secondId = JsonPath.read(secondResponse, "$.id");
+
+        mockMvc.perform(get("/api/orders").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].id").value(secondId.intValue()))
+                .andExpect(jsonPath("$[0].total").value(69.98))
+                .andExpect(jsonPath("$[1].id").value(firstId.intValue()))
+                .andExpect(jsonPath("$[1].total").value(29.99));
+
+        mockMvc.perform(get("/api/orders").header(HttpHeaders.AUTHORIZATION, otherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
     void requiresAuthenticationForOrderOperations() throws Exception {
+        mockMvc.perform(get("/api/orders")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/orders")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/orders/{orderId}", 1)).andExpect(status().isUnauthorized());
     }
