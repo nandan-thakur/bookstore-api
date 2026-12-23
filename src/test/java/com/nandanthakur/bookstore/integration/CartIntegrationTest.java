@@ -220,14 +220,24 @@ class CartIntegrationTest {
     }
 
     @Test
-    void rejectsAnIncrementThatWouldOverflowTheQuantity() throws Exception {
-        addItem(token, cleanCodeId, Integer.MAX_VALUE).andExpect(status().isOk());
+    void rejectsQuantitiesExceedingThePerBookLimit() throws Exception {
+        addItem(token, cleanCodeId, 11)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.quantity").isString());
 
-        addItem(token, cleanCodeId, 1).andExpect(status().isBadRequest());
+        addItem(token, cleanCodeId, 8).andExpect(status().isOk());
+
+        addItem(token, cleanCodeId, 3)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        updateItem(token, cleanCodeId, 11)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.quantity").isString());
 
         getCart(token)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].quantity").value(Integer.MAX_VALUE));
+                .andExpect(jsonPath("$.items[0].quantity").value(8));
     }
 
     private String registerAndLogin() throws Exception {

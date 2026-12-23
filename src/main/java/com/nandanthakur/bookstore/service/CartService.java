@@ -24,6 +24,8 @@ import java.util.Optional;
 @Service
 public class CartService {
 
+    public static final int MAX_ITEM_QUANTITY = 10;
+
     private final CartRepository cartRepository;
     private final BookRepository bookRepository;
     private final UserAccountRepository userAccountRepository;
@@ -54,7 +56,7 @@ public class CartService {
         Optional<CartItem> existingItem = findItem(cart, request.bookId());
         if (existingItem.isPresent()) {
             CartItem item = existingItem.get();
-            if (request.quantity() > Integer.MAX_VALUE - item.getQuantity()) {
+            if (request.quantity() > MAX_ITEM_QUANTITY - item.getQuantity()) {
                 throw new InvalidCartQuantityException();
             }
             item.updateQuantity(item.getQuantity() + request.quantity());

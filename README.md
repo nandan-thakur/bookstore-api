@@ -23,7 +23,9 @@ Open a terminal at the `bookstore-api` repository root and start the API.
 .\mvnw.cmd spring-boot:run
 ```
 
-The API listens on `http://localhost:8080`. H2 creates the schema and loads the sample books on startup. Books, accounts, carts and completed orders are stored in memory. The JWT signing key is generated on startup, so restarting the API also invalidates previous access tokens.
+The API listens on `http://localhost:8080`. H2 creates the schema and loads the 20 sample books on startup.
+
+> **Important (in-memory database):** All registered user accounts, shopping carts, and completed orders are stored in memory only. Every time the backend restarts, all runtime data is lost and only the 20 sample books from `data.sql` are reloaded. The JWT signing key is also generated fresh on each startup, so restarting the API invalidates previously issued access tokens.
 
 On macOS or Linux, use `./mvnw` in place of `.\mvnw.cmd`.
 
@@ -69,7 +71,7 @@ Access tokens expire after one hour. When a token expires, sign in again.
 
 ### Manage the shopping cart
 
-Each signed-in user has their own cart. An account starts with an empty cart. Add a book with its `bookId` and a positive integer `quantity`. Adding the same book again increases its existing quantity. Updating an item sets its quantity explicitly. The API calculates item subtotals and the cart total using the catalog prices.
+Each signed-in user has their own cart. An account starts with an empty cart. Add a book with its `bookId` and a positive integer `quantity` (maximum **10** copies per book). Adding the same book again increases its existing quantity up to the limit. Updating an item sets its quantity explicitly. The API calculates item subtotals and the cart total using the catalog prices.
 
 Use the authorization headers from the login example:
 
