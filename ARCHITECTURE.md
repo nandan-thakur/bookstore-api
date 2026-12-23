@@ -12,7 +12,7 @@ flowchart LR
     Repository --> Database[(H2 in-memory)]
 ```
 
-The API provides a public book catalog and account registration and authentication.
+The API provides a public book catalog, account registration, authentication and per-user shopping carts.
 
 ## Backend
 
@@ -35,7 +35,7 @@ Base package: `com.nandanthakur.bookstore`.
 
 ### Persistence
 
-`Book` maps to the `books` table with a generated ID, title, author and decimal price. `UserAccount` maps to `user_accounts` with a generated ID, unique normalized email and password hash. Hibernate creates the schema and `data.sql` inserts sample books after initialization. The H2 database is recreated when the application restarts. The H2 web console is disabled.
+`Book` maps to the `books` table with a generated ID, title, author and decimal price. `UserAccount` maps to `user_accounts` with a generated ID, unique normalized email and password hash. `Cart` maps to `carts`, with a unique foreign key to its owner. `CartItem` maps to `cart_items`, with foreign keys to the cart and book and a unique constraint on the cart and book combination. Hibernate creates the schema and `data.sql` inserts sample books after initialization. The H2 database is recreated when the application restarts. The H2 web console is disabled.
 
 ### Authentication
 
@@ -49,6 +49,16 @@ Authentication is stateless. The client sends `Authorization: Bearer <token>` wi
 
 Sign out is handled by clearing the token and authentication state on the client. Issued access tokens expire naturally and become invalid on API restart. Clients sign in again after expiration.
 
+### Shopping cart
+
+`CartController` serves the authenticated user's cart at `GET /api/cart` and manages its items through `POST /api/cart/items`, `PUT /api/cart/items/{bookId}` and `DELETE /api/cart/items/{bookId}`. The authenticated principal determines cart ownership. Requests identify books by ID and never pass a user ID or client-calculated price.
+
+`CartService` creates a cart when its owner first adds a book. An empty cart response requires no database write. Each cart mutation runs in one transaction and locks the owner's database row, preventing concurrent additions from creating duplicate carts or losing quantity updates. `CartRepository` fetches the cart's items and their books together. Removing an item deletes its persisted row through JPA orphan removal.
+
+Quantities must be positive integers. Adding a book already in the cart increases the existing quantity, while updating an item replaces the quantity. The service uses `BigDecimal` and the catalog's unit price to calculate each subtotal and the total. It maps the results to `CartResponse` and `CartItemResponse` within the service transaction.
+
+Add and update operations return the updated cart. Removal returns HTTP 204, and the client can retrieve the updated cart with a GET request. Missing books and cart items return HTTP 404.
+
 ### API conventions
 
 - Represent resources using JSON response DTOs.
@@ -56,7 +66,7 @@ Sign out is handled by clearing the token and authentication state on the client
 - Keep prices as `BigDecimal` in the API.
 - Use appropriate HTTP status codes and validate incoming request payloads.
 - Public requests can read the book catalog, register and log in. User-specific resources require a valid bearer token.
-- `ApiExceptionHandler` maps invalid request fields, duplicate emails and invalid credentials to HTTP 400, 409 and 401 ProblemDetail responses. Spring Security rejects missing or invalid bearer tokens in its filter chain with HTTP 401.
+- `ApiExceptionHandler` maps invalid request fields, invalid cart quantities, missing resources, duplicate emails and invalid credentials to HTTP 400, 404, 409 and 401 ProblemDetail responses. Spring MVC request-body and method-parameter validation return field errors. Spring Security rejects missing or invalid bearer tokens in its filter chain with HTTP 401.
 
 ## Client integration
 
@@ -66,4 +76,5 @@ The API exposes JSON endpoints under `/api`. The development proxy can forward b
 
 - Spring Boot context test verifies application startup.
 - MockMvc integration tests verify catalog JSON, public access, empty results and protected routes. Authentication tests exercise account persistence, validation, duplicate registration, invalid credentials, JWT issuance and lifetime, independent bearer requests, invalid, expired and tampered tokens, and absence of server-side authentication sessions.
+- Cart integration tests cover empty carts, adding, incrementing, updating, removing, totals, input validation, missing resources, user isolation, authenticated access, concurrent additions and quantity overflow.
 - JPA tests exercise database persistence using H2.
