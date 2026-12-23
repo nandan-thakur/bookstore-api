@@ -8,7 +8,9 @@
 ## Backend
 
 - Group Java classes by technical responsibility: `controller`, `service`, `repository`, `entity`, `dto`, `config`, `security` and `exception`.
+- Apply the `java-springboot` skill to Spring Boot changes, using its relevant references and respecting the agreed package-by-layer layout.
 - Keep controllers focused on HTTP concerns. Put business rules and transaction boundaries in services and database access in repositories.
+- Prefer plural nouns for REST resources and meaningful HTTP methods. Keep authentication actions in `AuthController` and user-resource endpoints in `UserController`. Use `/api/users/me` for the signed-in user's resource.
 - Use request and response DTOs for API contracts. Apply Jakarta Bean Validation at request boundaries.
 - Use `BigDecimal` for prices and monetary calculations.
 - Keep the H2 in-memory database and seed data simple.
@@ -22,6 +24,6 @@
 ## Workflow
 
 - Follow red, green and refactor for application behavior changes.
-- Keep changes focused and run the backend test suite with the Maven Wrapper before committing.
+- Keep changes focused and run Maven Wrapper `verify` before committing.
 - Keep README.md, ARCHITECTURE.md and AGENTS.md accurate as capabilities and conventions evolve.
 - Make small descriptive commits in this repository.

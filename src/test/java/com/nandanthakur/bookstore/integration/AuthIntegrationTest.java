@@ -109,7 +109,7 @@ class AuthIntegrationTest {
 
     @Test
     void requiresAuthenticationToRetrieveTheCurrentUser() throws Exception {
-        mockMvc.perform(get("/api/auth/me"))
+        mockMvc.perform(get("/api/users/me"))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -134,20 +134,20 @@ class AuthIntegrationTest {
         assertThat(Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt())).isEqualTo(Duration.ofHours(1));
         assertThat(jwt.getClaims()).doesNotContainKeys("password", "passwordHash");
 
-        MvcResult currentUser = mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+        MvcResult currentUser = mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("bearer@example.com"))
                 .andReturn();
         assertThat(currentUser.getRequest().getSession(false)).isNull();
         assertThat(currentUser.getResponse().getCookies()).isEmpty();
 
-        mockMvc.perform(get("/api/auth/me"))
+        mockMvc.perform(get("/api/users/me"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void rejectsInvalidBearerTokens() throws Exception {
-        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer invalid-token"))
+        mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer invalid-token"))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -164,7 +164,7 @@ class AuthIntegrationTest {
                 .build();
         String expiredToken = jwtEncoder.encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(), expiredClaims)).getTokenValue();
-        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + expiredToken))
+        mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + expiredToken))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -181,7 +181,7 @@ class AuthIntegrationTest {
         String signature = parts[2];
         parts[2] = (signature.charAt(0) == 'A' ? 'B' : 'A') + signature.substring(1);
 
-        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + String.join(".", parts)))
+        mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + String.join(".", parts)))
                 .andExpect(status().isUnauthorized());
     }
 

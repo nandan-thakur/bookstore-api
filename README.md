@@ -34,7 +34,7 @@ On macOS or Linux, use `./mvnw` in place of `.\mvnw.cmd`.
 | GET | `/api/books` | Public | 200 — available books with ID, title, author and price |
 | POST | `/api/auth/register` | Public | 201 — new account ID and email |
 | POST | `/api/auth/login` | Public | 200 — JWT access token and user |
-| GET | `/api/auth/me` | Bearer token | 200 — current user ID and email |
+| GET | `/api/users/me` | Bearer token | 200 — current user ID and email |
 
 Example:
 
@@ -56,7 +56,7 @@ $credentials = @{
 Invoke-RestMethod "$api/auth/register" -Method Post -ContentType 'application/json' -Body $credentials
 $login = Invoke-RestMethod "$api/auth/login" -Method Post -ContentType 'application/json' -Body $credentials
 $headers = @{ Authorization = "Bearer $($login.accessToken)" }
-Invoke-RestMethod "$api/auth/me" -Headers $headers
+Invoke-RestMethod "$api/users/me" -Headers $headers
 
 $headers = @{}
 $login = $null

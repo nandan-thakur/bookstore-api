@@ -7,8 +7,6 @@ import com.nandanthakur.bookstore.dto.auth.UserResponse;
 import com.nandanthakur.bookstore.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,10 +32,5 @@ public class AuthController {
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
-    }
-
-    @GetMapping("/me")
-    public UserResponse currentUser(Authentication authentication) {
-        return authService.getCurrentUser(authentication.getName());
     }
 }

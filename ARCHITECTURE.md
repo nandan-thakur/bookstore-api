@@ -45,13 +45,14 @@ Login uses Spring Security's `AuthenticationManager` and `BookstoreUserDetailsSe
 
 `SecurityConfig` generates a fresh 256-bit HMAC signing key on startup. Spring Security's [OAuth2 Resource Server JWT support](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html) validates HS256 signatures, issuer and expiration on protected requests. The key and database contents share the application's in-memory lifetime.
 
-Authentication is stateless. The client sends `Authorization: Bearer <token>` with each protected request. Spring Security constructs the authenticated principal for that request. HTTP session creation, logout filters and CSRF protection are disabled for this bearer-only API. `GET /api/auth/me` uses the authenticated email to retrieve the current account.
+Authentication is stateless. The client sends `Authorization: Bearer <token>` with each protected request. Spring Security constructs the authenticated principal for that request. HTTP session creation, logout filters and CSRF protection are disabled for this bearer-only API. `AuthController` handles registration and login. `UserController` exposes `GET /api/users/me` and uses the authenticated email to retrieve the current account. The `me` path segment is an alias for the signed-in user.
 
 Sign out is handled by clearing the token and authentication state on the client. Issued access tokens expire naturally and become invalid on API restart. Clients sign in again after expiration.
 
 ### API conventions
 
 - Represent resources using JSON response DTOs.
+- Prefer plural resource names and HTTP methods that express the operation. Keep authentication actions under `/api/auth` and user resources under `/api/users`.
 - Keep prices as `BigDecimal` in the API.
 - Use appropriate HTTP status codes and validate incoming request payloads.
 - Public requests can read the book catalog, register and log in. User-specific resources require a valid bearer token.
