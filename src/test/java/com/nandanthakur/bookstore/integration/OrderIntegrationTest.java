@@ -1,0 +1,220 @@
+package com.nandanthakur.bookstore.integration;
+
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class OrderIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    private String token;
+    private Long cleanCodeId;
+    private Long effectiveJavaId;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        token = registerAndLogin();
+        cleanCodeId = bookId("Clean Code");
+        effectiveJavaId = bookId("Effective Java");
+    }
+
+    @Test
+    void checkoutCreatesAnOrderWithServerCalculatedTotalsAndClearsTheCart() throws Exception {
+        addItem(token, cleanCodeId, 2);
+        addItem(token, effectiveJavaId, 1);
+
+        MvcResult result = checkout(token)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.createdAt").isString())
+                .andExpect(jsonPath("$.items", hasSize(2)))
+                .andExpect(jsonPath("$.items[0].bookId").value(cleanCodeId.intValue()))
+                .andExpect(jsonPath("$.items[0].title").value("Clean Code"))
+                .andExpect(jsonPath("$.items[0].author").value("Robert C. Martin"))
+                .andExpect(jsonPath("$.items[0].unitPrice").value(29.99))
+                .andExpect(jsonPath("$.items[0].quantity").value(2))
+                .andExpect(jsonPath("$.items[0].subtotal").value(59.98))
+                .andExpect(jsonPath("$.items[1].subtotal").value(34.99))
+                .andExpect(jsonPath("$.total").value(94.97))
+                .andReturn();
+
+        Number orderId = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+        assertThat(result.getResponse().getHeader(HttpHeaders.LOCATION)).isEqualTo("/api/orders/" + orderId);
+
+        getOrder(token, orderId.longValue())
+                .andExpect(status().isOk())
+                .andExpect(content().json(result.getResponse().getContentAsString()));
+
+        mockMvc.perform(get("/api/cart").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(0)))
+                .andExpect(jsonPath("$.total").value(0));
+
+        checkout(token).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsAnEmptyCartWithoutCreatingAnOrder() throws Exception {
+        Integer before = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM customer_orders", Integer.class);
+
+        checkout(token)
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400));
+
+        Integer after = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM customer_orders", Integer.class);
+        assertThat(after).isEqualTo(before);
+    }
+
+    @Test
+    void preservesOrderDetailsWhenTheCatalogChanges() throws Exception {
+        String title = "Snapshot Test " + UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO books (title, author, price) VALUES (?, ?, ?)",
+                title, "Original Author", new BigDecimal("15.25"));
+        Long bookId = bookId(title);
+        addItem(token, bookId, 3);
+
+        String response = checkout(token)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Number orderId = JsonPath.read(response, "$.id");
+
+        jdbcTemplate.update("UPDATE books SET title = ?, author = ?, price = ? WHERE id = ?",
+                "Updated Title", "Updated Author", new BigDecimal("99.99"), bookId);
+
+        getOrder(token, orderId.longValue())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].bookId").value(bookId.intValue()))
+                .andExpect(jsonPath("$.items[0].title").value(title))
+                .andExpect(jsonPath("$.items[0].author").value("Original Author"))
+                .andExpect(jsonPath("$.items[0].unitPrice").value(15.25))
+                .andExpect(jsonPath("$.items[0].quantity").value(3))
+                .andExpect(jsonPath("$.items[0].subtotal").value(45.75))
+                .andExpect(jsonPath("$.total").value(45.75));
+
+        jdbcTemplate.update("DELETE FROM books WHERE id = ?", bookId);
+        getOrder(token, orderId.longValue())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].title").value(title));
+    }
+
+    @Test
+    void checkoutAndOrderRetrievalAreScopedToTheAuthenticatedUser() throws Exception {
+        String otherToken = registerAndLogin();
+        addItem(token, cleanCodeId, 1);
+
+        checkout(otherToken).andExpect(status().isBadRequest());
+
+        String response = checkout(token)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        Number orderId = JsonPath.read(response, "$.id");
+
+        getOrder(otherToken, orderId.longValue()).andExpect(status().isNotFound());
+        getOrder(token, orderId.longValue()).andExpect(status().isOk());
+    }
+
+    @Test
+    void requiresAuthenticationForOrderOperations() throws Exception {
+        mockMvc.perform(post("/api/orders")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/orders/{orderId}", 1)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejectsMissingAndInvalidOrderIdentifiers() throws Exception {
+        getOrder(token, Long.MAX_VALUE).andExpect(status().isNotFound());
+        getOrder(token, 0L).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void concurrentCheckoutsCreateOnlyOneOrder() throws Exception {
+        addItem(token, cleanCodeId, 1);
+        Integer before = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM customer_orders", Integer.class);
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<Integer> first = executor.submit(() -> checkout(token).andReturn().getResponse().getStatus());
+            Future<Integer> second = executor.submit(() -> checkout(token).andReturn().getResponse().getStatus());
+
+            assertThat(List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(201, 400);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        Integer after = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM customer_orders", Integer.class);
+        assertThat(after).isEqualTo(before + 1);
+    }
+
+    private String registerAndLogin() throws Exception {
+        String credentials = """
+                {"email":"%s@example.com","password":"bookstore-password"}
+                """.formatted(UUID.randomUUID());
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(credentials))
+                .andExpect(status().isCreated());
+
+        String response = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(credentials))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        return "Bearer " + JsonPath.read(response, "$.accessToken");
+    }
+
+    private Long bookId(String title) {
+        return jdbcTemplate.queryForObject("SELECT id FROM books WHERE title = ?", Long.class, title);
+    }
+
+    private void addItem(String authorization, Long bookId, int quantity) throws Exception {
+        mockMvc.perform(post("/api/cart/items")
+                        .header(HttpHeaders.AUTHORIZATION, authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookId\":%d,\"quantity\":%d}".formatted(bookId, quantity)))
+                .andExpect(status().isOk());
+    }
+
+    private ResultActions checkout(String authorization) throws Exception {
+        return mockMvc.perform(post("/api/orders").header(HttpHeaders.AUTHORIZATION, authorization));
+    }
+
+    private ResultActions getOrder(String authorization, Long orderId) throws Exception {
+        return mockMvc.perform(get("/api/orders/{orderId}", orderId)
+                .header(HttpHeaders.AUTHORIZATION, authorization));
+    }
+}

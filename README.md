@@ -1,6 +1,6 @@
 # Online Bookstore API
 
-A Java 17 Spring Boot REST API for the online bookstore. The API provides a public book catalog, account registration, JWT authentication and a shopping cart for the separate `bookstore-web` React application.
+A Java 17 Spring Boot REST API for the online bookstore. The API provides a public book catalog, account registration, JWT authentication, shopping cart and checkout for the separate `bookstore-web` React application.
 
 ## Project layout
 
@@ -23,7 +23,7 @@ Open a terminal at the `bookstore-api` repository root and start the API.
 .\mvnw.cmd spring-boot:run
 ```
 
-The API listens on `http://localhost:8080`. H2 creates the schema and loads the sample books on startup. Books, accounts and carts are stored in memory. The JWT signing key is generated on startup, so restarting the API also invalidates previous access tokens.
+The API listens on `http://localhost:8080`. H2 creates the schema and loads the sample books on startup. Books, accounts, carts and completed orders are stored in memory. The JWT signing key is generated on startup, so restarting the API also invalidates previous access tokens.
 
 On macOS or Linux, use `./mvnw` in place of `.\mvnw.cmd`.
 
@@ -39,6 +39,8 @@ On macOS or Linux, use `./mvnw` in place of `.\mvnw.cmd`.
 | POST | `/api/cart/items` | Bearer token | 200 — cart after adding a book or increasing its quantity |
 | PUT | `/api/cart/items/{bookId}` | Bearer token | 200 — cart after replacing an item's quantity |
 | DELETE | `/api/cart/items/{bookId}` | Bearer token | 204 — item removed |
+| POST | `/api/orders` | Bearer token | 201 — order confirmation and Location header |
+| GET | `/api/orders/{orderId}` | Bearer token | 200 — the user's saved order summary |
 
 Example:
 
@@ -86,6 +88,21 @@ Invoke-RestMethod "$api/cart/items/$bookId" -Method Delete -Headers $headers
 Invoke-RestMethod "$api/cart" -Headers $headers
 ```
 
+### Place an order
+
+Checkout creates an order from the signed-in user's current cart. The request needs only the bearer token. The response contains an order ID, creation time, items, quantities, unit prices, subtotals and total. The cart is cleared when the order is saved. The stored order can be retrieved again using its ID.
+
+Continuing from the cart example:
+
+```powershell
+Invoke-RestMethod "$api/cart/items" -Method Post -Headers $headers -ContentType 'application/json' -Body $addItem
+$order = Invoke-RestMethod "$api/orders" -Method Post -Headers $headers
+Invoke-RestMethod "$api/orders/$($order.id)" -Headers $headers
+Invoke-RestMethod "$api/cart" -Headers $headers
+```
+
+Checkout with an empty cart returns HTTP 400. Order retrieval is restricted to the authenticated owner.
+
 ### Sign out
 
 Sign out by clearing the access token on the client. Previously issued tokens remain valid until expiration or an API restart.
@@ -95,7 +112,7 @@ $headers = @{}
 $login = $null
 ```
 
-The API returns `400` for invalid input, `401` for invalid credentials or missing, invalid or expired access tokens, `404` for a missing book or cart item, and `409` for a duplicate email address. Field validation responses include an `errors` object keyed by field name.
+The API returns `400` for invalid input or empty checkout, `401` for invalid credentials or missing, invalid or expired access tokens, `404` for a missing book, cart item or order, and `409` for a duplicate email address. Field validation responses include an `errors` object keyed by field name.
 
 ## Run checks
 

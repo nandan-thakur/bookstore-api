@@ -12,7 +12,7 @@ flowchart LR
     Repository --> Database[(H2 in-memory)]
 ```
 
-The API provides a public book catalog, account registration, authentication and per-user shopping carts.
+The API provides a public book catalog, account registration, authentication, per-user shopping carts and checkout.
 
 ## Backend
 
@@ -35,7 +35,7 @@ Base package: `com.nandanthakur.bookstore`.
 
 ### Persistence
 
-`Book` maps to the `books` table with a generated ID, title, author and decimal price. `UserAccount` maps to `user_accounts` with a generated ID, unique normalized email and password hash. `Cart` maps to `carts`, with a unique foreign key to its owner. `CartItem` maps to `cart_items`, with foreign keys to the cart and book and a unique constraint on the cart and book combination. Hibernate creates the schema and `data.sql` inserts sample books after initialization. The H2 database is recreated when the application restarts. The H2 web console is disabled.
+`Book` maps to the `books` table with a generated ID, title, author and decimal price. `UserAccount` maps to `user_accounts` with a generated ID, unique normalized email and password hash. `Cart` maps to `carts`, with a unique foreign key to its owner. `CartItem` maps to `cart_items`, with foreign keys to the cart and book and a unique constraint on the cart and book combination. `CustomerOrder` maps to `customer_orders`, with a foreign key to its owner, creation time and total. `OrderItem` maps to `order_items`, with a foreign key to its order and a snapshot of the book ID, title, author, unit price and quantity. Hibernate creates the schema and `data.sql` inserts sample books after initialization. The H2 database is recreated when the application restarts. The H2 web console is disabled.
 
 ### Authentication
 
@@ -59,6 +59,14 @@ Quantities must be positive integers. Adding a book already in the cart increase
 
 Add and update operations return the updated cart. Removal returns HTTP 204, and the client can retrieve the updated cart with a GET request. Missing books and cart items return HTTP 404.
 
+### Checkout and orders
+
+`OrderController` accepts `POST /api/orders` to place an order from the authenticated user's cart. It returns HTTP 201, a Location header pointing to `GET /api/orders/{orderId}`, and an `OrderResponse` containing the ID, creation time, line items and monetary total. Only the order owner can retrieve it. Order IDs that do not belong to the caller return HTTP 404.
+
+`OrderService` locks the same owner row used by cart mutations, loads the cart and rejects empty carts with HTTP 400. It copies each cart item into a persistent `OrderItem` snapshot and calculates the order total from unit prices and quantities using `BigDecimal`. Saving the order and clearing the cart occur within a single transaction. Concurrent checkout requests for the same cart can create only one order.
+
+An order item keeps a copy of the catalog details and price at checkout. It stores the original book ID as a value, so changes to the catalog and book removal do not alter historical order summaries. Order retrieval loads the saved items alongside their order and maps them to response DTOs within a read-only transaction.
+
 ### API conventions
 
 - Represent resources using JSON response DTOs.
@@ -66,7 +74,7 @@ Add and update operations return the updated cart. Removal returns HTTP 204, and
 - Keep prices as `BigDecimal` in the API.
 - Use appropriate HTTP status codes and validate incoming request payloads.
 - Public requests can read the book catalog, register and log in. User-specific resources require a valid bearer token.
-- `ApiExceptionHandler` maps invalid request fields, invalid cart quantities, missing resources, duplicate emails and invalid credentials to HTTP 400, 404, 409 and 401 ProblemDetail responses. Spring MVC request-body and method-parameter validation return field errors. Spring Security rejects missing or invalid bearer tokens in its filter chain with HTTP 401.
+- `ApiExceptionHandler` maps invalid request fields, invalid cart quantities and empty checkout to HTTP 400, missing resources to HTTP 404, duplicate emails to HTTP 409, and invalid credentials to HTTP 401 ProblemDetail responses. Spring MVC request-body and method-parameter validation return field errors. Spring Security rejects missing or invalid bearer tokens in its filter chain with HTTP 401.
 
 ## Client integration
 
@@ -77,4 +85,5 @@ The API exposes JSON endpoints under `/api`. The development proxy can forward b
 - Spring Boot context test verifies application startup.
 - MockMvc integration tests verify catalog JSON, public access, empty results and protected routes. Authentication tests exercise account persistence, validation, duplicate registration, invalid credentials, JWT issuance and lifetime, independent bearer requests, invalid, expired and tampered tokens, and absence of server-side authentication sessions.
 - Cart integration tests cover empty carts, adding, incrementing, updating, removing, totals, input validation, missing resources, user isolation, authenticated access, concurrent additions and quantity overflow.
+- Order integration tests cover checkout totals, saved order retrieval, cart clearing, price and book-detail snapshots, authentication, ownership, identifier validation, empty-cart rejection and concurrent checkout.
 - JPA tests exercise database persistence using H2.

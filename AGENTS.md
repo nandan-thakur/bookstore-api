@@ -18,6 +18,7 @@
 - Require an `Authorization: Bearer <token>` header on protected requests. Keep the catalog, registration and login accessible without authentication. Use the authenticated principal to identify the owner of user-specific resources.
 - Keep authentication bearer-only. Generate the signing key at startup and issue one-hour tokens. Sign-out is handled by discarding the token on the client.
 - Derive cart ownership from the authenticated principal. Use transaction boundaries and the owner's row lock for cart mutations, and calculate item subtotals and totals from stored book prices.
+- Use the same owner's row lock during checkout. Persist orders with item snapshots and clear the cart in one transaction. Restrict order retrieval to its owner.
 - Use consistent HTTP statuses and `ProblemDetail` for application errors and field validation.
 - Use constructor injection and the Spring Boot managed dependencies.
 - Write JUnit 5 tests before behavior changes. Use MockMvc for API contracts and JPA tests for persistence.
