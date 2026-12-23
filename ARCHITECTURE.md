@@ -31,7 +31,7 @@ Base package: `com.nandanthakur.bookstore`.
 
 ### Catalog request flow
 
-`GET /api/books` passes through `SecurityConfig`, which permits public catalog reads. `BookController` delegates to `BookService`, which reads books through `BookRepository` and maps entities to `BookResponse` DTOs. Results are sorted by book ID.
+`GET /api/books` passes through `SecurityConfig`, which permits public catalog reads. `BookController` accepts validated `page` (default `0`, min `0`) and `size` (default `9`, min `1`, max `100`) query parameters and delegates to `BookService`, which reads paginated books sorted by ID through `BookRepository` and maps results to `BookPageResponse` containing `BookResponse` items and pagination metadata (`page`, `size`, `totalItems`, `totalPages`, `hasNext`, `hasPrevious`). `data.sql` seeds 20 sample books on startup.
 
 ### Persistence
 

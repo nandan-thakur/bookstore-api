@@ -31,7 +31,7 @@ On macOS or Linux, use `./mvnw` in place of `.\mvnw.cmd`.
 
 | Method | Endpoint | Access | Success |
 | --- | --- | --- | --- |
-| GET | `/api/books` | Public | 200 — available books with ID, title, author and price |
+| GET | `/api/books` | Public | 200 — paginated books (`page`, `size`, default `0` and `9`) with `items`, `page`, `size`, `totalItems`, `totalPages`, `hasNext` and `hasPrevious` |
 | POST | `/api/auth/register` | Public | 201 — new account ID and email |
 | POST | `/api/auth/login` | Public | 200 — JWT access token and user |
 | GET | `/api/users/me` | Bearer token | 200 — current user ID and email |
