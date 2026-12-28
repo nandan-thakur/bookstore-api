@@ -15,6 +15,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -42,6 +43,10 @@ public class Cart {
 
     public List<CartItem> getItems() {
         return List.copyOf(items);
+    }
+
+    public BigDecimal getTotal() {
+        return items.stream().map(CartItem::getSubtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     public void addItem(Book book, int quantity) {

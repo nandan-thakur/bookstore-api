@@ -1,14 +1,13 @@
 package com.nandanthakur.bookstore.service;
 
 import com.nandanthakur.bookstore.dto.cart.AddCartItemRequest;
-import com.nandanthakur.bookstore.dto.cart.CartItemResponse;
 import com.nandanthakur.bookstore.dto.cart.CartResponse;
 import com.nandanthakur.bookstore.dto.cart.UpdateCartItemRequest;
 import com.nandanthakur.bookstore.entity.Book;
 import com.nandanthakur.bookstore.entity.Cart;
-import com.nandanthakur.bookstore.entity.CartItem;
 import com.nandanthakur.bookstore.entity.UserAccount;
 import com.nandanthakur.bookstore.exception.ResourceNotFoundException;
+import com.nandanthakur.bookstore.mapper.CartMapper;
 import com.nandanthakur.bookstore.repository.BookRepository;
 import com.nandanthakur.bookstore.repository.CartRepository;
 import com.nandanthakur.bookstore.repository.UserAccountRepository;
@@ -29,11 +28,12 @@ public class CartService {
     private final CartRepository cartRepository;
     private final BookRepository bookRepository;
     private final UserAccountRepository userAccountRepository;
+    private final CartMapper cartMapper;
 
     @Transactional(readOnly = true)
     public CartResponse getCart(String email) {
         return cartRepository.findByOwnerEmail(email)
-                .map(this::toResponse)
+                .map(cartMapper::toResponse)
                 .orElseGet(() -> new CartResponse(List.of(), BigDecimal.ZERO));
     }
 
@@ -49,7 +49,7 @@ public class CartService {
         cart.addItem(book, request.quantity());
 
         log.debug("Added book to cart, bookId={}, quantity={}", request.bookId(), request.quantity());
-        return toResponse(cart);
+        return cartMapper.toResponse(cart);
     }
 
     @Transactional
@@ -58,7 +58,7 @@ public class CartService {
         Cart cart = requireCart(email);
         cart.updateItem(bookId, request.quantity());
         log.debug("Updated cart item, bookId={}, quantity={}", bookId, request.quantity());
-        return toResponse(cart);
+        return cartMapper.toResponse(cart);
     }
 
     @Transactional
@@ -78,24 +78,5 @@ public class CartService {
     private Cart requireCart(String email) {
         return cartRepository.findByOwnerEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Cart item not found."));
-    }
-
-    private CartResponse toResponse(Cart cart) {
-        List<CartItemResponse> items = cart.getItems().stream()
-                .map(this::toItemResponse)
-                .toList();
-
-        BigDecimal total = items.stream()
-                .map(CartItemResponse::subtotal)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        return new CartResponse(items, total);
-    }
-
-    private CartItemResponse toItemResponse(CartItem item) {
-        Book book = item.getBook();
-        BigDecimal subtotal = book.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
-        return new CartItemResponse(book.getId(), book.getTitle(), book.getAuthor(), book.getPrice(),
-                item.getQuantity(), subtotal);
     }
 }

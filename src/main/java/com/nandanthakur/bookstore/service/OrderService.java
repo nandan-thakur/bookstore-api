@@ -1,13 +1,12 @@
 package com.nandanthakur.bookstore.service;
 
-import com.nandanthakur.bookstore.dto.order.OrderItemResponse;
 import com.nandanthakur.bookstore.dto.order.OrderResponse;
 import com.nandanthakur.bookstore.entity.Cart;
 import com.nandanthakur.bookstore.entity.CustomerOrder;
-import com.nandanthakur.bookstore.entity.OrderItem;
 import com.nandanthakur.bookstore.entity.UserAccount;
 import com.nandanthakur.bookstore.exception.EmptyCartException;
 import com.nandanthakur.bookstore.exception.ResourceNotFoundException;
+import com.nandanthakur.bookstore.mapper.OrderMapper;
 import com.nandanthakur.bookstore.repository.CartRepository;
 import com.nandanthakur.bookstore.repository.OrderRepository;
 import com.nandanthakur.bookstore.repository.UserAccountRepository;
@@ -29,6 +28,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final CartRepository cartRepository;
     private final UserAccountRepository userAccountRepository;
+    private final OrderMapper orderMapper;
 
     @Transactional
     public OrderResponse placeOrder(String email) {
@@ -45,33 +45,20 @@ public class OrderService {
         cart.clear();
         log.info("Checkout saved orderId={} with {} line items", savedOrder.getId(), savedOrder.getItems().size());
 
-        return toResponse(savedOrder);
+        return orderMapper.toResponse(savedOrder);
     }
 
     @Transactional(readOnly = true)
     public List<OrderResponse> getOrders(String email) {
         return orderRepository.findByOwnerEmailOrderByCreatedAtDesc(email).stream()
-                .map(this::toResponse)
+                .map(orderMapper::toResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public OrderResponse getOrder(String email, Long orderId) {
         return orderRepository.findByIdAndOwnerEmail(orderId, email)
-                .map(this::toResponse)
+                .map(orderMapper::toResponse)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found."));
-    }
-
-    private OrderResponse toResponse(CustomerOrder order) {
-        List<OrderItemResponse> items = order.getItems().stream()
-                .map(this::toItemResponse)
-                .toList();
-
-        return new OrderResponse(order.getId(), order.getCreatedAt(), items, order.getTotal());
-    }
-
-    private OrderItemResponse toItemResponse(OrderItem item) {
-        return new OrderItemResponse(item.getBookId(), item.getTitle(), item.getAuthor(), item.getUnitPrice(),
-                item.getQuantity(), item.getSubtotal());
     }
 }

@@ -5,6 +5,7 @@ import com.nandanthakur.bookstore.entity.Book;
 import com.nandanthakur.bookstore.entity.Cart;
 import com.nandanthakur.bookstore.entity.UserAccount;
 import com.nandanthakur.bookstore.exception.InvalidCartQuantityException;
+import com.nandanthakur.bookstore.mapper.CartMapper;
 import com.nandanthakur.bookstore.repository.BookRepository;
 import com.nandanthakur.bookstore.repository.CartRepository;
 import com.nandanthakur.bookstore.repository.UserAccountRepository;
@@ -33,6 +34,9 @@ class CartServiceTest {
 
     @Mock
     private UserAccountRepository userAccountRepository;
+
+    @Mock
+    private CartMapper cartMapper;
 
     @InjectMocks
     private CartService cartService;

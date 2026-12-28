@@ -14,6 +14,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.util.Objects;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -44,6 +45,10 @@ public class CartItem {
         this.cart = Objects.requireNonNull(cart, "Cart is required.");
         this.book = Objects.requireNonNull(book, "Book is required.");
         this.quantity = QuantityChange.SET.apply(0, quantity);
+    }
+
+    public BigDecimal getSubtotal() {
+        return book.getPrice().multiply(BigDecimal.valueOf(quantity));
     }
 
     static boolean isValidQuantity(int quantity) {

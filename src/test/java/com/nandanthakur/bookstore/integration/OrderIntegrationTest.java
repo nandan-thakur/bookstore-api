@@ -113,12 +113,19 @@ class OrderIntegrationTest {
     }
 
     @Test
-    void preservesOrderDetailsWhenTheCatalogChanges() throws Exception {
+    void cartUsesCurrentPricesAndOrderPreservesTheCheckoutPrice() throws Exception {
         String title = "Snapshot Test " + UUID.randomUUID();
         jdbcTemplate.update("INSERT INTO books (title, author, price) VALUES (?, ?, ?)",
-                title, "Original Author", new BigDecimal("15.25"));
+                title, "Original Author", new BigDecimal("12.25"));
         Long bookId = bookId(title);
         addItem(token, bookId, 3);
+
+        jdbcTemplate.update("UPDATE books SET price = ? WHERE id = ?", new BigDecimal("15.25"), bookId);
+        mockMvc.perform(get("/api/cart").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].unitPrice").value(15.25))
+                .andExpect(jsonPath("$.items[0].subtotal").value(45.75))
+                .andExpect(jsonPath("$.total").value(45.75));
 
         String response = checkout(token)
                 .andExpect(status().isCreated())

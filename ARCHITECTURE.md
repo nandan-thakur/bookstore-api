@@ -22,6 +22,7 @@ Base package: `com.nandanthakur.bookstore`.
 | --- | --- |
 | `controller` | HTTP routing and request/response handling. |
 | `service` | Business rules and transaction boundaries. |
+| `mapper` | MapStruct generates Spring components that convert carts and orders into response records. |
 | `repository` | Data access using Spring Data JPA. |
 | `entity` | Persistent domain models. |
 | `dto` | Typed REST request and response payloads. |
@@ -55,7 +56,7 @@ Sign out is handled by clearing the token and authentication state on the client
 
 `CartService` creates a cart when its owner first adds a book. An empty cart response requires no database write. Each cart mutation runs in one transaction and locks the owner's database row, preventing concurrent additions from creating duplicate carts or losing quantity updates. `CartRepository` fetches the cart's items and their books together. Removing an item deletes its persisted row through JPA orphan removal.
 
-Quantities must be positive integers. Adding a book already in the cart increases the existing quantity, while updating an item replaces the quantity. The service uses `BigDecimal` and the catalog's unit price to calculate each subtotal and the total. It maps the results to `CartResponse` and `CartItemResponse` within the service transaction.
+Quantities must be positive integers. Adding a book already in the cart increases the existing quantity, while updating an item replaces the quantity. `CartItem` calculates its subtotal from the current catalog price and `Cart` sums the subtotals using `BigDecimal`. Within the service transaction, `CartMapper` maps these values to `CartResponse` and `CartItemResponse`.
 
 Add and update operations return the updated cart. Removal returns HTTP 204, and the client can retrieve the updated cart with a GET request. Missing books and cart items return HTTP 404.
 
@@ -65,7 +66,7 @@ Add and update operations return the updated cart. Removal returns HTTP 204, and
 
 `OrderService` locks the same owner row used by cart mutations, loads the cart and rejects empty carts with HTTP 400. It copies each cart item into a persistent `OrderItem` snapshot and calculates the order total from unit prices and quantities using `BigDecimal`. Saving the order and clearing the cart occur within a single transaction. Concurrent checkout requests for the same cart can create only one order.
 
-An order item keeps a copy of the catalog details and price at checkout. It stores the original book ID as a value, so changes to the catalog and book removal do not alter historical order summaries. Order retrieval loads the saved items alongside their order and maps them to response DTOs within a read-only transaction.
+An order item keeps a copy of the catalog details and price at checkout. It stores the original book ID as a value, so changes to the catalog and book removal do not alter historical order summaries. Order retrieval loads the saved items alongside their order. `OrderMapper` reads the saved snapshot within the read-only transaction.
 
 ### API conventions
 
