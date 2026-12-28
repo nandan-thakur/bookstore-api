@@ -8,6 +8,7 @@ import com.nandanthakur.bookstore.entity.UserAccount;
 import com.nandanthakur.bookstore.exception.EmailAlreadyRegisteredException;
 import com.nandanthakur.bookstore.repository.UserAccountRepository;
 import com.nandanthakur.bookstore.security.JwtService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
 
+@Slf4j
 @Service
 public class AuthService {
 
@@ -44,8 +46,11 @@ public class AuthService {
 
         UserAccount account = new UserAccount(email, passwordEncoder.encode(request.password()));
         try {
-            return toResponse(userAccountRepository.saveAndFlush(account));
+            UserAccount savedAccount = userAccountRepository.saveAndFlush(account);
+            log.info("Registration saved a new account");
+            return toResponse(savedAccount);
         } catch (DataIntegrityViolationException exception) {
+            log.warn("Registration failed a database integrity check");
             throw new EmailAlreadyRegisteredException();
         }
     }
@@ -55,6 +60,7 @@ public class AuthService {
         Authentication authentication = authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(
                 normalizeEmail(request.email()), request.password()));
         UserResponse user = getCurrentUser(authentication.getName());
+        log.debug("Login authenticated");
         return new LoginResponse(jwtService.issueToken(user.email()), user);
     }
 

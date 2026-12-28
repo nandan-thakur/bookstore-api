@@ -10,6 +10,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import lombok.Getter;
 
 @Entity
 @Table(name = "cart_items", uniqueConstraints = @UniqueConstraint(columnNames = {"cart_id", "book_id"}))
@@ -23,10 +24,12 @@ public class CartItem {
     @JoinColumn(name = "cart_id", nullable = false)
     private Cart cart;
 
+    @Getter
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "book_id", nullable = false)
     private Book book;
 
+    @Getter
     @Column(nullable = false)
     private int quantity;
 
@@ -37,14 +40,6 @@ public class CartItem {
         this.cart = cart;
         this.book = book;
         this.quantity = quantity;
-    }
-
-    public Book getBook() {
-        return book;
-    }
-
-    public int getQuantity() {
-        return quantity;
     }
 
     public void updateQuantity(int quantity) {

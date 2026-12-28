@@ -12,6 +12,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import lombok.Getter;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -22,6 +23,7 @@ import java.util.List;
 @Table(name = "customer_orders")
 public class CustomerOrder {
 
+    @Getter
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -30,9 +32,11 @@ public class CustomerOrder {
     @JoinColumn(name = "user_id", nullable = false)
     private UserAccount owner;
 
+    @Getter
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Getter
     @Column(nullable = false, precision = 30, scale = 2)
     private BigDecimal total = BigDecimal.ZERO;
 
@@ -52,18 +56,6 @@ public class CustomerOrder {
         OrderItem item = new OrderItem(this, book, quantity);
         items.add(item);
         total = total.add(item.getSubtotal());
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public BigDecimal getTotal() {
-        return total;
     }
 
     public List<OrderItem> getItems() {

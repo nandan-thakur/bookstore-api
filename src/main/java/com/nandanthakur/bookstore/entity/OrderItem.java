@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import lombok.Getter;
 
 import java.math.BigDecimal;
 
@@ -24,18 +25,23 @@ public class OrderItem {
     @JoinColumn(name = "order_id", nullable = false)
     private CustomerOrder customerOrder;
 
+    @Getter
     @Column(nullable = false)
     private Long bookId;
 
+    @Getter
     @Column(nullable = false)
     private String title;
 
+    @Getter
     @Column(nullable = false)
     private String author;
 
+    @Getter
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal unitPrice;
 
+    @Getter
     @Column(nullable = false)
     private int quantity;
 
@@ -49,26 +55,6 @@ public class OrderItem {
         this.author = book.getAuthor();
         this.unitPrice = book.getPrice();
         this.quantity = quantity;
-    }
-
-    public Long getBookId() {
-        return bookId;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public String getAuthor() {
-        return author;
-    }
-
-    public BigDecimal getUnitPrice() {
-        return unitPrice;
-    }
-
-    public int getQuantity() {
-        return quantity;
     }
 
     public BigDecimal getSubtotal() {

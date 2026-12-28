@@ -11,6 +11,7 @@ import com.nandanthakur.bookstore.exception.ResourceNotFoundException;
 import com.nandanthakur.bookstore.repository.CartRepository;
 import com.nandanthakur.bookstore.repository.OrderRepository;
 import com.nandanthakur.bookstore.repository.UserAccountRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+@Slf4j
 @Service
 public class OrderService {
 
@@ -46,6 +48,7 @@ public class OrderService {
         cart.getItems().forEach(item -> order.addItem(item.getBook(), item.getQuantity()));
         CustomerOrder savedOrder = orderRepository.save(order);
         cart.clear();
+        log.info("Checkout saved orderId={} with {} line items", savedOrder.getId(), savedOrder.getItems().size());
 
         return toResponse(savedOrder);
     }

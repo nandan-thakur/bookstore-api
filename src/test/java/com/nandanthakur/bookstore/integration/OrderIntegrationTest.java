@@ -3,8 +3,11 @@ package com.nandanthakur.bookstore.integration;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -48,6 +51,17 @@ class OrderIntegrationTest {
         token = registerAndLogin();
         cleanCodeId = bookId("Clean Code");
         effectiveJavaId = bookId("Effective Java");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void checkoutLogsOrderReferenceWithoutCredentials(CapturedOutput output) throws Exception {
+        addItem(token, cleanCodeId, 1);
+        MvcResult result = checkout(token).andExpect(status().isCreated()).andReturn();
+        Number orderId = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+
+        assertThat(output.getAll()).contains("orderId=" + orderId)
+                .doesNotContain("@example.com", "bookstore-password", token.substring("Bearer ".length()));
     }
 
     @Test

@@ -13,6 +13,7 @@ import com.nandanthakur.bookstore.exception.ResourceNotFoundException;
 import com.nandanthakur.bookstore.repository.BookRepository;
 import com.nandanthakur.bookstore.repository.CartRepository;
 import com.nandanthakur.bookstore.repository.UserAccountRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +22,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
+@Slf4j
 @Service
 public class CartService {
 
@@ -64,6 +66,7 @@ public class CartService {
             cart.addItem(book, request.quantity());
         }
 
+        log.debug("Added book to cart, bookId={}, quantity={}", request.bookId(), request.quantity());
         return toResponse(cart);
     }
 
@@ -72,6 +75,7 @@ public class CartService {
         lockOwner(email);
         Cart cart = requireCart(email);
         requireItem(cart, bookId).updateQuantity(request.quantity());
+        log.debug("Updated cart item, bookId={}, quantity={}", bookId, request.quantity());
         return toResponse(cart);
     }
 
@@ -80,6 +84,7 @@ public class CartService {
         lockOwner(email);
         Cart cart = requireCart(email);
         cart.removeItem(requireItem(cart, bookId));
+        log.debug("Removed cart item, bookId={}", bookId);
     }
 
     private UserAccount lockOwner(String email) {
