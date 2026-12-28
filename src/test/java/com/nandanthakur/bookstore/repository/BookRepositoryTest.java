@@ -28,7 +28,14 @@ class BookRepositoryTest {
     @ValueSource(strings = {"0.00", "-0.01"})
     void databaseRejectsNonPositivePrices(BigDecimal price, @Autowired JdbcTemplate jdbc) {
         assertThatThrownBy(() -> jdbc.update(
-                "INSERT INTO books (title, author, price) VALUES (?, ?, ?)", "Title", "Author", price))
+                "INSERT INTO books (title, author, price, available_quantity) VALUES (?, ?, ?, 1)", "Title", "Author", price))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void databaseRejectsNegativeStock(@Autowired JdbcTemplate jdbc) {
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO books (title, author, price, available_quantity) VALUES ('Title', 'Author', 10, -1)"))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 

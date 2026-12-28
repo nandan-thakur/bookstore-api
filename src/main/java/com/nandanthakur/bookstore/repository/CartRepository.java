@@ -10,4 +10,8 @@ public interface CartRepository extends JpaRepository<Cart, Long> {
 
     @EntityGraph(attributePaths = {"items", "items.book"})
     Optional<Cart> findByOwnerEmail(String email);
+
+    // Checkout loads books separately under a write lock.
+    @EntityGraph(attributePaths = "items")
+    Optional<Cart> findForCheckoutByOwnerEmail(String email);
 }

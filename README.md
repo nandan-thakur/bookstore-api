@@ -13,7 +13,7 @@ Install JDK 17 and run the commands below from the repository root. The project 
 
 Open [the catalog](http://localhost:8080/api/books) to check that the API is running. [Swagger UI](http://localhost:8080/swagger-ui.html) lists the request and response schemas. The [OpenAPI specification](http://localhost:8080/v3/api-docs) is also available as JSON.
 
-**Restarting the API clears all accounts, carts and orders.** H2 loads 20 sample books from `src/main/resources/data.sql` on startup.
+**Restarting the API clears all accounts, carts and orders.** H2 loads 20 sample books with 50 copies each from `src/main/resources/data.sql` on startup.
 
 ## API reference
 
@@ -79,7 +79,9 @@ $history.items
 Invoke-RestMethod "$api/cart" -Headers $headers
 ```
 
-The final request should show an empty cart. Checkout saves the order and clears the cart in one transaction. The order keeps the book details and prices from checkout, even if the catalog changes later.
+The final request should show an empty cart. Checkout deducts stock, saves the order and clears the cart in one transaction. The order keeps the book details and prices from checkout, even if the catalog changes later.
+
+Adding books to a cart does not reserve stock. Checkout locks the selected books in ID order. If any book has too few copies, the API returns `409` with `bookId` and `availableQuantity`. The cart and all stock counts stay unchanged. Reduce the quantity or remove the book before retrying.
 
 ## Configuration and troubleshooting
 
@@ -92,4 +94,4 @@ The final request should show an empty cart. Checkout saves the order and clears
 | 400 | Invalid input, quantity outside 1–10 or empty cart at checkout |
 | 401 | Invalid credentials or a missing, invalid or expired token |
 | 404 | Unknown book, missing cart item or order unavailable to the caller |
-| 409 | Email already registered |
+| 409 | Email already registered or insufficient stock at checkout |

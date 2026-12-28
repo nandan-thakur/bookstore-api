@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -68,6 +69,8 @@ class OrderIntegrationTest {
 
     @Test
     void checkoutCreatesAnOrderWithServerCalculatedTotalsAndClearsTheCart() throws Exception {
+        int cleanCodeBefore = stock(cleanCodeId);
+        int effectiveJavaBefore = stock(effectiveJavaId);
         addItem(token, cleanCodeId, 2);
         addItem(token, effectiveJavaId, 1);
 
@@ -88,6 +91,8 @@ class OrderIntegrationTest {
 
         Number orderId = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
         assertThat(result.getResponse().getHeader(HttpHeaders.LOCATION)).isEqualTo("/api/orders/" + orderId);
+        assertThat(stock(cleanCodeId)).isEqualTo(cleanCodeBefore - 2);
+        assertThat(stock(effectiveJavaId)).isEqualTo(effectiveJavaBefore - 1);
 
         getOrder(token, orderId.longValue())
                 .andExpect(status().isOk())
@@ -115,9 +120,75 @@ class OrderIntegrationTest {
     }
 
     @Test
+    void insufficientStockRollsBackTheWholeOrderAndKeepsTheCart() throws Exception {
+        Long available = createBookWithStock(4);
+        Long limited = createBookWithStock(1);
+        addItem(token, available, 3);
+        addItem(token, limited, 2);
+        assertThat(stock(available)).isEqualTo(4);
+        assertThat(stock(limited)).isEqualTo(1);
+
+        checkout(token)
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.bookId").value(limited.intValue()))
+                .andExpect(jsonPath("$.availableQuantity").value(1));
+
+        assertThat(stock(available)).isEqualTo(4);
+        assertThat(stock(limited)).isEqualTo(1);
+        orderPage(0, 10).andExpect(jsonPath("$.totalItems").value(0));
+        mockMvc.perform(get("/api/cart").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.items", hasSize(2)))
+                .andExpect(jsonPath("$.items[0].quantity").value(3))
+                .andExpect(jsonPath("$.items[1].quantity").value(2));
+    }
+
+    @Test
+    void onlyOneCustomerCanBuyTheLastCopy() throws Exception {
+        String otherToken = registerAndLogin();
+        Long bookId = createBookWithStock(1);
+        addItem(token, bookId, 1);
+        addItem(otherToken, bookId, 1);
+
+        CyclicBarrier start = new CyclicBarrier(2);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<Integer> first = executor.submit(() -> checkoutTogether(start, token));
+            Future<Integer> second = executor.submit(() -> checkoutTogether(start, otherToken));
+            int firstStatus = first.get(15, TimeUnit.SECONDS);
+            assertThat(List.of(firstStatus, second.get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(201, 409);
+            String losingToken = firstStatus == 409 ? token : otherToken;
+            mockMvc.perform(get("/api/cart").header(HttpHeaders.AUTHORIZATION, losingToken))
+                    .andExpect(jsonPath("$.items[0].bookId").value(bookId.intValue()));
+        } finally {
+            executor.shutdownNow();
+        }
+        assertThat(stock(bookId)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM order_items WHERE book_id = ?",
+                Integer.class, bookId)).isEqualTo(1);
+    }
+
+    private int checkoutTogether(CyclicBarrier start, String authorization) throws Exception {
+        start.await(10, TimeUnit.SECONDS);
+        return checkout(authorization).andReturn().getResponse().getStatus();
+    }
+
+    private Long createBookWithStock(int quantity) {
+        String title = "Inventory " + UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO books (title, author, price, available_quantity) VALUES (?, ?, ?, ?)",
+                title, "Test Author", BigDecimal.TEN, quantity);
+        return bookId(title);
+    }
+
+    private int stock(Long bookId) {
+        return jdbcTemplate.queryForObject("SELECT available_quantity FROM books WHERE id = ?", Integer.class, bookId);
+    }
+
+    @Test
     void cartUsesCurrentPricesAndOrderPreservesTheCheckoutPrice() throws Exception {
         String title = "Snapshot Test " + UUID.randomUUID();
-        jdbcTemplate.update("INSERT INTO books (title, author, price) VALUES (?, ?, ?)",
+        jdbcTemplate.update("INSERT INTO books (title, author, price, available_quantity) VALUES (?, ?, ?, 3)",
                 title, "Original Author", new BigDecimal("12.25"));
         Long bookId = bookId(title);
         addItem(token, bookId, 3);

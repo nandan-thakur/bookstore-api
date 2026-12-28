@@ -79,6 +79,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
+    @ExceptionHandler(InsufficientStockException.class)
+    public ProblemDetail handleInsufficientStock(InsufficientStockException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setProperty("bookId", exception.getBookId());
+        problem.setProperty("availableQuantity", exception.getAvailableQuantity());
+        return problem;
+    }
+
     @ExceptionHandler(EmptyCartException.class)
     public ProblemDetail handleEmptyCart(EmptyCartException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
