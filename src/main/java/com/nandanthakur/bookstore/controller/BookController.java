@@ -1,6 +1,7 @@
 package com.nandanthakur.bookstore.controller;
 
-import com.nandanthakur.bookstore.dto.book.BookPageResponse;
+import com.nandanthakur.bookstore.dto.PageResponse;
+import com.nandanthakur.bookstore.dto.book.BookResponse;
 import com.nandanthakur.bookstore.service.BookService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -20,7 +21,7 @@ public class BookController {
     }
 
     @GetMapping
-    public BookPageResponse getBooks(
+    public PageResponse<BookResponse> getBooks(
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "9") @Min(1) @Max(100) int size
     ) {

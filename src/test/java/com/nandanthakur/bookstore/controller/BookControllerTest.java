@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.hamcrest.Matchers.aMapWithSize;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -41,6 +42,32 @@ class BookControllerTest {
                 .andExpect(jsonPath("$.items[0].author").value("Robert C. Martin"))
                 .andExpect(jsonPath("$.items[0].price").value(29.99))
                 .andExpect(jsonPath("$.items[1].title").value("Effective Java"));
+    }
+
+    @Test
+    void returnsBothNavigationFlagsOnAMiddlePage() throws Exception {
+        mockMvc.perform(get("/api/books").param("page", "1").param("size", "7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", aMapWithSize(7)))
+                .andExpect(jsonPath("$.items", hasSize(7)))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(7))
+                .andExpect(jsonPath("$.totalItems").value(20))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.hasNext").value(true))
+                .andExpect(jsonPath("$.hasPrevious").value(true));
+    }
+
+    @Test
+    void keepsCatalogTotalsWhenTheRequestedPageIsPastTheEnd() throws Exception {
+        mockMvc.perform(get("/api/books").param("page", "3").param("size", "9"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(0)))
+                .andExpect(jsonPath("$.page").value(3))
+                .andExpect(jsonPath("$.totalItems").value(20))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.hasNext").value(false))
+                .andExpect(jsonPath("$.hasPrevious").value(true));
     }
 
     @Test
