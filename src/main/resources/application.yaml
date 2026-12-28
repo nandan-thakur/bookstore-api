@@ -21,6 +21,7 @@ server:
   port: 8080
 
 app:
+  frontend-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
   jwt:
     # Override JWT_SECRET in production; this fallback is for local development only.
     secret: ${JWT_SECRET:MK8zq8NlpWfXTP1Cu1zZn2nYPNNFUelqMZsWN6xgPBw=}
