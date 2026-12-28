@@ -14,6 +14,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.util.Objects;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
@@ -49,7 +50,13 @@ public class OrderItem {
     private int quantity;
 
     OrderItem(CustomerOrder customerOrder, Book book, int quantity) {
-        this.customerOrder = customerOrder;
+        if (book == null || book.getId() == null) {
+            throw new IllegalArgumentException("An order item requires a saved book.");
+        }
+        if (!CartItem.isValidQuantity(quantity)) {
+            throw new IllegalArgumentException("Order quantity must be between 1 and " + CartItem.MAX_QUANTITY + ".");
+        }
+        this.customerOrder = Objects.requireNonNull(customerOrder, "Order is required.");
         this.bookId = book.getId();
         this.title = book.getTitle();
         this.author = book.getAuthor();

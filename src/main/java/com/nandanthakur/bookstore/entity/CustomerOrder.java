@@ -20,6 +20,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
@@ -48,8 +49,8 @@ public class CustomerOrder {
     private List<OrderItem> items = new ArrayList<>();
 
     public CustomerOrder(UserAccount owner, Instant createdAt) {
-        this.owner = owner;
-        this.createdAt = createdAt;
+        this.owner = Objects.requireNonNull(owner, "Order owner is required.");
+        this.createdAt = Objects.requireNonNull(createdAt, "Order creation time is required.");
     }
 
     public void addItem(Book book, int quantity) {

@@ -1,5 +1,6 @@
 package com.nandanthakur.bookstore.entity;
 
+import com.nandanthakur.bookstore.exception.ResourceNotFoundException;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -16,6 +17,7 @@ import lombok.NoArgsConstructor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
@@ -35,7 +37,7 @@ public class Cart {
     private List<CartItem> items = new ArrayList<>();
 
     public Cart(UserAccount owner) {
-        this.owner = owner;
+        this.owner = Objects.requireNonNull(owner, "Cart owner is required.");
     }
 
     public List<CartItem> getItems() {
@@ -43,11 +45,27 @@ public class Cart {
     }
 
     public void addItem(Book book, int quantity) {
-        items.add(new CartItem(this, book, quantity));
+        Objects.requireNonNull(book, "Book is required.");
+        items.stream()
+                .filter(item -> item.matches(book))
+                .findFirst()
+                .ifPresentOrElse(item -> item.changeQuantity(QuantityChange.ADD, quantity),
+                        () -> items.add(new CartItem(this, book, quantity)));
     }
 
-    public void removeItem(CartItem item) {
-        items.remove(item);
+    public void updateItem(Long bookId, int quantity) {
+        requireItem(bookId).changeQuantity(QuantityChange.SET, quantity);
+    }
+
+    public void removeItem(Long bookId) {
+        items.remove(requireItem(bookId));
+    }
+
+    private CartItem requireItem(Long bookId) {
+        return items.stream()
+                .filter(item -> bookId.equals(item.getBook().getId()))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Cart item not found."));
     }
 
     public void clear() {
