@@ -7,6 +7,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -14,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 class CustomerOrderTest {
 
     private final UserAccount owner = new UserAccount("reader@example.com", "hash");
-    private final CustomerOrder order = new CustomerOrder(owner, Instant.EPOCH);
+    private final CustomerOrder order = new CustomerOrder(owner, Instant.EPOCH, UUID.randomUUID());
     private final Book book = new Book("Title", "Author", BigDecimal.TEN);
 
     @ParameterizedTest

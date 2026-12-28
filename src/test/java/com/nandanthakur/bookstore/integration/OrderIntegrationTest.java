@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -21,6 +23,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -32,6 +35,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -60,11 +64,85 @@ class OrderIntegrationTest {
     @ExtendWith(OutputCaptureExtension.class)
     void checkoutLogsOrderReferenceWithoutCredentials(CapturedOutput output) throws Exception {
         addItem(token, cleanCodeId, 1);
-        MvcResult result = checkout(token).andExpect(status().isCreated()).andReturn();
+        String key = UUID.randomUUID().toString();
+        MvcResult result = checkout(token, key).andExpect(status().isCreated()).andReturn();
         Number orderId = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
 
         assertThat(output.getAll()).contains("orderId=" + orderId)
-                .doesNotContain("@example.com", "bookstore-password", token.substring("Bearer ".length()));
+                .doesNotContain("@example.com", "bookstore-password", token.substring("Bearer ".length()), key);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "invalid", "1-2-3-4-5"})
+    void rejectsMissingOrMalformedKeysBeforeProcessingCheckout(String key) throws Exception {
+        addItem(token, cleanCodeId, 1);
+        var request = post("/api/orders").header(HttpHeaders.AUTHORIZATION, token);
+        if (key != null) {
+            request.header("Idempotency-Key", key);
+        }
+        mockMvc.perform(request)
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        orderPage(0, 10).andExpect(jsonPath("$.totalItems").value(0));
+    }
+
+    @Test
+    void replaysTheOriginalOrderWithoutTouchingANewCart() throws Exception {
+        Long bookId = createBookWithStock(3);
+        String key = UUID.randomUUID().toString();
+        addItem(token, bookId, 2);
+        var original = checkout(token, key).andExpect(status().isCreated()).andReturn().getResponse();
+
+        checkout(token, key)
+                .andExpect(status().isCreated())
+                .andExpect(header().string(HttpHeaders.LOCATION, original.getHeader(HttpHeaders.LOCATION)))
+                .andExpect(content().json(original.getContentAsString()));
+
+        addItem(token, bookId, 1);
+        checkout(token, key).andExpect(content().json(original.getContentAsString()));
+        assertThat(stock(bookId)).isEqualTo(1);
+        orderPage(0, 10).andExpect(jsonPath("$.totalItems").value(1));
+        mockMvc.perform(get("/api/cart").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.items[0].quantity").value(1));
+
+        checkout(token).andExpect(status().isCreated());
+        orderPage(0, 10).andExpect(jsonPath("$.totalItems").value(2));
+        assertThat(stock(bookId)).isZero();
+    }
+
+    @Test
+    void sameKeyIsIndependentForDifferentCustomers() throws Exception {
+        String otherToken = registerAndLogin();
+        String key = UUID.randomUUID().toString();
+        addItem(token, cleanCodeId, 1);
+        addItem(otherToken, effectiveJavaId, 1);
+        checkout(token, key).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.items[0].bookId").value(cleanCodeId.intValue()));
+        checkout(otherToken, key).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.items[0].bookId").value(effectiveJavaId.intValue()));
+    }
+
+    @Test
+    void concurrentRetriesReturnTheSameOrderAndDeductStockOnce() throws Exception {
+        Long bookId = createBookWithStock(2);
+        addItem(token, bookId, 1);
+        String key = UUID.randomUUID().toString();
+        CyclicBarrier start = new CyclicBarrier(2);
+        Callable<String> attempt = () -> {
+            start.await(10, TimeUnit.SECONDS);
+            return checkout(token, key).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        };
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<String> first = executor.submit(attempt);
+            Future<String> second = executor.submit(attempt);
+            assertThat(first.get(15, TimeUnit.SECONDS)).isEqualTo(second.get(15, TimeUnit.SECONDS));
+        } finally {
+            executor.shutdownNow();
+        }
+        assertThat(stock(bookId)).isEqualTo(1);
+        orderPage(0, 10).andExpect(jsonPath("$.totalItems").value(1));
     }
 
     @Test
@@ -382,7 +460,12 @@ class OrderIntegrationTest {
     }
 
     private ResultActions checkout(String authorization) throws Exception {
-        return mockMvc.perform(post("/api/orders").header(HttpHeaders.AUTHORIZATION, authorization));
+        return checkout(authorization, UUID.randomUUID().toString());
+    }
+
+    private ResultActions checkout(String authorization, String key) throws Exception {
+        return mockMvc.perform(post("/api/orders").header(HttpHeaders.AUTHORIZATION, authorization)
+                .header("Idempotency-Key", key));
     }
 
     private ResultActions getOrder(String authorization, Long orderId) throws Exception {

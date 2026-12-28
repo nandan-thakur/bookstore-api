@@ -29,7 +29,7 @@ All paths below start with `/api`. The catalog, registration and login are publi
 | POST | `/cart/items` | 200 · Cart after adding copies |
 | PUT | `/cart/items/{bookId}` | 200 · Cart after replacing the quantity |
 | DELETE | `/cart/items/{bookId}` | 204 · Item removed, no response body |
-| POST | `/orders` | 201 · Saved order and a `Location` header |
+| POST | `/orders` | 201 · Saved order and a `Location` header. Requires `Idempotency-Key` |
 | GET | `/orders?page=0&size=10` | 200 · Your orders, newest first |
 | GET | `/orders/{orderId}` | 200 · Your saved order summary |
 
@@ -71,15 +71,18 @@ The cart should now contain three copies. To remove the book instead, run `Invok
 
 ### Place and retrieve the order
 
+Generate a UUID for each new checkout. If the response is lost, retry the POST with the **same** header. A successful retry returns the original order and `Location` with status `201`, even if the cart is empty or contains new items.
+
 ```powershell
-$order = Invoke-RestMethod "$api/orders" -Method Post -Headers $headers
+$checkoutHeaders = $headers + @{ 'Idempotency-Key' = [guid]::NewGuid().ToString() }
+$order = Invoke-RestMethod "$api/orders" -Method Post -Headers $checkoutHeaders
 Invoke-RestMethod "$api/orders/$($order.id)" -Headers $headers
 $history = Invoke-RestMethod "$api/orders?page=0&size=10" -Headers $headers
 $history.items
 Invoke-RestMethod "$api/cart" -Headers $headers
 ```
 
-The final request should show an empty cart. Checkout deducts stock, saves the order and clears the cart in one transaction. The order keeps the book details and prices from checkout, even if the catalog changes later.
+The final request should show an empty cart. Checkout deducts stock, saves the order with its key and clears the cart in one transaction. Keys are scoped to the signed-in account and last as long as the saved order in H2. The order keeps the book details and prices from checkout, even if the catalog changes later.
 
 Adding books to a cart does not reserve stock. Checkout locks the selected books in ID order. If any book has too few copies, the API returns `409` with `bookId` and `availableQuantity`. The cart and all stock counts stay unchanged. Reduce the quantity or remove the book before retrying.
 
@@ -91,7 +94,7 @@ Adding books to a cart does not reserve stock. Checkout locks the selected books
 
 | Status | Common cause |
 | --- | --- |
-| 400 | Invalid input, quantity outside 1–10 or empty cart at checkout |
+| 400 | Invalid input, missing or malformed checkout key, quantity outside 1–10 or empty cart on a new checkout |
 | 401 | Invalid credentials or a missing, invalid or expired token |
 | 404 | Unknown book, missing cart item or order unavailable to the caller |
 | 409 | Email already registered or insufficient stock at checkout |

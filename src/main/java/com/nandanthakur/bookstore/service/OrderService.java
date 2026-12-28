@@ -26,6 +26,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -41,9 +43,15 @@ public class OrderService {
     private final OrderMapper orderMapper;
 
     @Transactional
-    public OrderResponse placeOrder(String email) {
+    public OrderResponse placeOrder(String email, UUID idempotencyKey) {
         UserAccount owner = userAccountRepository.findByEmailForUpdate(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User account not found."));
+
+        // A retry can arrive after the customer has already started a new cart.
+        Optional<CustomerOrder> existing = orderRepository.findByOwnerAndIdempotencyKey(owner, idempotencyKey);
+        if (existing.isPresent()) {
+            return orderMapper.toResponse(existing.get());
+        }
 
         Cart cart = cartRepository.findForCheckoutByOwnerEmail(email)
                 .orElseThrow(EmptyCartException::new);
@@ -53,7 +61,7 @@ public class OrderService {
         }
 
         Map<Long, Book> books = lockBooks(items);
-        CustomerOrder order = new CustomerOrder(owner, Instant.now().truncatedTo(ChronoUnit.MILLIS));
+        CustomerOrder order = new CustomerOrder(owner, Instant.now().truncatedTo(ChronoUnit.MILLIS), idempotencyKey);
         for (CartItem item : items) {
             Book book = books.get(item.getBook().getId());
             book.deductStock(item.getQuantity());

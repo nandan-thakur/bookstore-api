@@ -12,6 +12,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -21,10 +22,12 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
-@Table(name = "customer_orders")
+@Table(name = "customer_orders", uniqueConstraints = @UniqueConstraint(
+        name = "uk_order_owner_idempotency", columnNames = {"user_id", "idempotency_key"}))
 public class CustomerOrder {
 
     @Getter
@@ -35,6 +38,9 @@ public class CustomerOrder {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private UserAccount owner;
+
+    @Column(name = "idempotency_key", nullable = false, updatable = false)
+    private UUID idempotencyKey;
 
     @Getter
     @Column(nullable = false, updatable = false)
@@ -48,9 +54,10 @@ public class CustomerOrder {
     @OrderBy("id ASC")
     private List<OrderItem> items = new ArrayList<>();
 
-    public CustomerOrder(UserAccount owner, Instant createdAt) {
+    public CustomerOrder(UserAccount owner, Instant createdAt, UUID idempotencyKey) {
         this.owner = Objects.requireNonNull(owner, "Order owner is required.");
         this.createdAt = Objects.requireNonNull(createdAt, "Order creation time is required.");
+        this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "Idempotency key is required.");
     }
 
     public void addItem(Book book, int quantity) {
