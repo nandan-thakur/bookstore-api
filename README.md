@@ -30,10 +30,10 @@ All paths below start with `/api`. The catalog, registration and login are publi
 | PUT | `/cart/items/{bookId}` | 200 · Cart after replacing the quantity |
 | DELETE | `/cart/items/{bookId}` | 204 · Item removed, no response body |
 | POST | `/orders` | 201 · Saved order and a `Location` header |
-| GET | `/orders` | 200 · Your orders, newest first |
+| GET | `/orders?page=0&size=10` | 200 · Your orders, newest first |
 | GET | `/orders/{orderId}` | 200 · Your saved order summary |
 
-Catalog pages start at zero. The default page size is 9 and the maximum is 100. Each response includes `items`, `page`, `size`, `totalItems`, `totalPages`, `hasNext` and `hasPrevious`.
+Catalog and order history pages start at zero. The default page size is 9 books or 10 orders. Both endpoints accept sizes from 1 to 100 and return `items`, `page`, `size`, `totalItems`, `totalPages`, `hasNext` and `hasPrevious`. Each entry in the order history contains the complete order, including its own list of line items.
 
 ## Try checkout in PowerShell
 
@@ -74,7 +74,8 @@ The cart should now contain three copies. To remove the book instead, run `Invok
 ```powershell
 $order = Invoke-RestMethod "$api/orders" -Method Post -Headers $headers
 Invoke-RestMethod "$api/orders/$($order.id)" -Headers $headers
-Invoke-RestMethod "$api/orders" -Headers $headers
+$history = Invoke-RestMethod "$api/orders?page=0&size=10" -Headers $headers
+$history.items
 Invoke-RestMethod "$api/cart" -Headers $headers
 ```
 

@@ -4,6 +4,8 @@ import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -168,37 +170,80 @@ class OrderIntegrationTest {
     }
 
     @Test
-    void listsAuthenticatedUsersOrdersNewestFirst() throws Exception {
-        String otherToken = registerAndLogin();
-
+    void returnsAnEmptyOrderPageWithDefaultSize() throws Exception {
         mockMvc.perform(get("/api/orders").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+                .andExpect(jsonPath("$.items", hasSize(0)))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalItems").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0))
+                .andExpect(jsonPath("$.hasNext").value(false))
+                .andExpect(jsonPath("$.hasPrevious").value(false));
+    }
 
+    @Test
+    void pagesOnlyTheOwnersOrdersWithCompleteItemsAndStableOrdering() throws Exception {
         addItem(token, cleanCodeId, 1);
-        String firstResponse = checkout(token)
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        Number firstId = JsonPath.read(firstResponse, "$.id");
-
-        Thread.sleep(5);
+        int firstId = checkoutId();
+        addItem(token, cleanCodeId, 1);
         addItem(token, effectiveJavaId, 2);
-        String secondResponse = checkout(token)
-                .andExpect(status().isCreated())
+        int secondId = checkoutId();
+        addItem(token, effectiveJavaId, 2);
+        int oldestId = checkoutId();
+
+        jdbcTemplate.update("UPDATE customer_orders SET created_at = '2025-01-02' WHERE id IN (?, ?)",
+                firstId, secondId);
+        jdbcTemplate.update("UPDATE customer_orders SET created_at = '2025-01-01' WHERE id = ?", oldestId);
+        String otherToken = registerAndLogin();
+        addItem(otherToken, cleanCodeId, 1);
+        checkout(otherToken).andExpect(status().isCreated());
+
+        orderPage(0, 2)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(2)))
+                .andExpect(jsonPath("$.items[0].id").value(secondId))
+                .andExpect(jsonPath("$.items[0].items", hasSize(2)))
+                .andExpect(jsonPath("$.items[0].total").value(99.97))
+                .andExpect(jsonPath("$.items[1].id").value(firstId))
+                .andExpect(jsonPath("$.items[1].total").value(29.99))
+                .andExpect(jsonPath("$.totalItems").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.hasNext").value(true))
+                .andExpect(jsonPath("$.hasPrevious").value(false));
+
+        orderPage(1, 2)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].id").value(oldestId))
+                .andExpect(jsonPath("$.hasNext").value(false))
+                .andExpect(jsonPath("$.hasPrevious").value(true));
+
+        orderPage(2, 2)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(0)))
+                .andExpect(jsonPath("$.totalItems").value(3));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-1,10", "0,0", "0,101"})
+    void rejectsInvalidOrderPagination(int page, int size) throws Exception {
+        orderPage(page, size)
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    private ResultActions orderPage(int page, int size) throws Exception {
+        return mockMvc.perform(get("/api/orders").header(HttpHeaders.AUTHORIZATION, token)
+                .param("page", Integer.toString(page)).param("size", Integer.toString(size)));
+    }
+
+    private int checkoutId() throws Exception {
+        String response = checkout(token).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        Number secondId = JsonPath.read(secondResponse, "$.id");
-
-        mockMvc.perform(get("/api/orders").header(HttpHeaders.AUTHORIZATION, token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].id").value(secondId.intValue()))
-                .andExpect(jsonPath("$[0].total").value(69.98))
-                .andExpect(jsonPath("$[1].id").value(firstId.intValue()))
-                .andExpect(jsonPath("$[1].total").value(29.99));
-
-        mockMvc.perform(get("/api/orders").header(HttpHeaders.AUTHORIZATION, otherToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(0)));
+        return JsonPath.read(response, "$.id");
     }
 
     @Test

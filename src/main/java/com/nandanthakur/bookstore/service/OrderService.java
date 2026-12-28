@@ -1,5 +1,6 @@
 package com.nandanthakur.bookstore.service;
 
+import com.nandanthakur.bookstore.dto.PageResponse;
 import com.nandanthakur.bookstore.dto.order.OrderResponse;
 import com.nandanthakur.bookstore.entity.Cart;
 import com.nandanthakur.bookstore.entity.CustomerOrder;
@@ -12,13 +13,16 @@ import com.nandanthakur.bookstore.repository.OrderRepository;
 import com.nandanthakur.bookstore.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -49,10 +53,15 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public List<OrderResponse> getOrders(String email) {
-        return orderRepository.findByOwnerEmailOrderByCreatedAtDesc(email).stream()
-                .map(orderMapper::toResponse)
-                .toList();
+    public PageResponse<OrderResponse> getOrders(String email, int page, int size) {
+        // Page orders before fetching their items so a multi-item order occupies one slot.
+        Page<Long> ids = orderRepository.findOrderIdsByOwnerEmail(email, PageRequest.of(page, size));
+        Map<Long, OrderResponse> orders = ids.isEmpty() ? Map.of() :
+                orderRepository.findByOwnerEmailAndIdIn(email, ids.getContent()).stream()
+                        .collect(Collectors.toMap(CustomerOrder::getId, orderMapper::toResponse));
+
+        // An IN query does not preserve the original page order.
+        return PageResponse.from(ids.map(orders::get));
     }
 
     @Transactional(readOnly = true)

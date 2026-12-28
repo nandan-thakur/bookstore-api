@@ -1,7 +1,10 @@
 package com.nandanthakur.bookstore.controller;
 
+import com.nandanthakur.bookstore.dto.PageResponse;
 import com.nandanthakur.bookstore.dto.order.OrderResponse;
 import com.nandanthakur.bookstore.service.OrderService;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -9,10 +12,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -25,8 +28,12 @@ public class OrderController {
     }
 
     @GetMapping
-    public List<OrderResponse> getOrders(Authentication authentication) {
-        return orderService.getOrders(authentication.getName());
+    public PageResponse<OrderResponse> getOrders(
+            Authentication authentication,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size
+    ) {
+        return orderService.getOrders(authentication.getName(), page, size);
     }
 
     @PostMapping
