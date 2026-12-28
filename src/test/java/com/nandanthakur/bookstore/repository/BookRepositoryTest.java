@@ -3,12 +3,17 @@ package com.nandanthakur.bookstore.repository;
 import com.nandanthakur.bookstore.entity.Book;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DataJpaTest
 class BookRepositoryTest {
@@ -18,6 +23,14 @@ class BookRepositoryTest {
 
     @Autowired
     private EntityManager entityManager;
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0.00", "-0.01"})
+    void databaseRejectsNonPositivePrices(BigDecimal price, @Autowired JdbcTemplate jdbc) {
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO books (title, author, price) VALUES (?, ?, ?)", "Title", "Author", price))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
 
     @Test
     void persistsBookDetailsWithAnAssignedId() {

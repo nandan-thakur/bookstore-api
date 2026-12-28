@@ -1,5 +1,6 @@
 package com.nandanthakur.bookstore.entity;
 
+import jakarta.persistence.CheckConstraint;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -15,7 +16,7 @@ import java.math.BigDecimal;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
-@Table(name = "books")
+@Table(name = "books", check = @CheckConstraint(name = "ck_books_price_positive", constraint = "price > 0"))
 public class Book {
 
     @Id
@@ -32,8 +33,18 @@ public class Book {
     private BigDecimal price;
 
     public Book(String title, String author, BigDecimal price) {
-        this.title = title;
-        this.author = author;
+        this.title = requireText(title, "title");
+        this.author = requireText(author, "author");
+        if (price == null || price.signum() <= 0) {
+            throw new IllegalArgumentException("Book price must be greater than zero.");
+        }
         this.price = price;
+    }
+
+    private static String requireText(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Book " + field + " must not be blank.");
+        }
+        return value;
     }
 }
