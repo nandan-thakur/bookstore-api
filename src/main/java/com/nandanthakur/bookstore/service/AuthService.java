@@ -10,6 +10,7 @@ import com.nandanthakur.bookstore.repository.UserAccountRepository;
 import com.nandanthakur.bookstore.security.JwtService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -44,9 +45,25 @@ public class AuthService {
             log.info("Registration saved a new account");
             return toResponse(savedAccount);
         } catch (DataIntegrityViolationException exception) {
+            if (isDuplicateEmail(exception)) {
+                throw new EmailAlreadyRegisteredException();
+            }
             log.warn("Registration failed a database integrity check");
-            throw new EmailAlreadyRegisteredException();
+            throw exception;
         }
+    }
+
+    private static boolean isDuplicateEmail(DataIntegrityViolationException exception) {
+        if (!(exception.getCause() instanceof ConstraintViolationException violation)
+                || violation.getKind() != ConstraintViolationException.ConstraintKind.UNIQUE
+                || violation.getConstraintName() == null) {
+            return false;
+        }
+
+        // H2 reports "SCHEMA.CONSTRAINT INDEX SCHEMA.INDEX_NAME" through Hibernate.
+        String constraint = violation.getConstraintName().split(" ", 2)[0];
+        String name = constraint.substring(constraint.lastIndexOf('.') + 1);
+        return UserAccount.EMAIL_CONSTRAINT.equalsIgnoreCase(name);
     }
 
     @Transactional(readOnly = true)

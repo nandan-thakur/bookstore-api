@@ -12,6 +12,11 @@ spring:
       ddl-auto: create-drop
     open-in-view: false
 
+# H2 includes the conflicting email in Hibernate's JDBC warnings.
+logging:
+  level:
+    org.hibernate.orm.jdbc.error: ERROR
+
 server:
   port: 8080
 
