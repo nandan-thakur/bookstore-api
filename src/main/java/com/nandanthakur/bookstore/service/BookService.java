@@ -4,6 +4,7 @@ import com.nandanthakur.bookstore.dto.book.BookPageResponse;
 import com.nandanthakur.bookstore.dto.book.BookResponse;
 import com.nandanthakur.bookstore.entity.Book;
 import com.nandanthakur.bookstore.repository.BookRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -12,14 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+@RequiredArgsConstructor
 @Service
 public class BookService {
 
     private final BookRepository bookRepository;
-
-    public BookService(BookRepository bookRepository) {
-        this.bookRepository = bookRepository;
-    }
 
     @Transactional(readOnly = true)
     public BookPageResponse getBooks(int page, int size) {

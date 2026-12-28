@@ -1,5 +1,6 @@
 package com.nandanthakur.bookstore.security;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.Instant;
 
+@RequiredArgsConstructor
 @Service
 public class JwtService {
 
@@ -18,10 +20,6 @@ public class JwtService {
     private static final Duration TOKEN_LIFETIME = Duration.ofHours(1);
 
     private final JwtEncoder jwtEncoder;
-
-    public JwtService(JwtEncoder jwtEncoder) {
-        this.jwtEncoder = jwtEncoder;
-    }
 
     public String issueToken(String email) {
         Instant now = Instant.now();

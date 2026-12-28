@@ -8,6 +8,7 @@ import com.nandanthakur.bookstore.entity.UserAccount;
 import com.nandanthakur.bookstore.exception.EmailAlreadyRegisteredException;
 import com.nandanthakur.bookstore.repository.UserAccountRepository;
 import com.nandanthakur.bookstore.security.JwtService;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Locale;
 
 @Slf4j
+@RequiredArgsConstructor
 @Service
 public class AuthService {
 
@@ -28,14 +30,6 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
-
-    public AuthService(UserAccountRepository userAccountRepository, PasswordEncoder passwordEncoder,
-                       AuthenticationManager authenticationManager, JwtService jwtService) {
-        this.userAccountRepository = userAccountRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.authenticationManager = authenticationManager;
-        this.jwtService = jwtService;
-    }
 
     @Transactional
     public UserResponse register(RegisterRequest request) {

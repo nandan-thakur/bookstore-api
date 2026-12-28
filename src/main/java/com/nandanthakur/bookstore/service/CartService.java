@@ -13,6 +13,7 @@ import com.nandanthakur.bookstore.exception.ResourceNotFoundException;
 import com.nandanthakur.bookstore.repository.BookRepository;
 import com.nandanthakur.bookstore.repository.CartRepository;
 import com.nandanthakur.bookstore.repository.UserAccountRepository;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Slf4j
+@RequiredArgsConstructor
 @Service
 public class CartService {
 
@@ -31,13 +33,6 @@ public class CartService {
     private final CartRepository cartRepository;
     private final BookRepository bookRepository;
     private final UserAccountRepository userAccountRepository;
-
-    public CartService(CartRepository cartRepository, BookRepository bookRepository,
-                       UserAccountRepository userAccountRepository) {
-        this.cartRepository = cartRepository;
-        this.bookRepository = bookRepository;
-        this.userAccountRepository = userAccountRepository;
-    }
 
     @Transactional(readOnly = true)
     public CartResponse getCart(String email) {

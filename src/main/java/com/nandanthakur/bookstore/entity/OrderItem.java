@@ -9,10 +9,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "order_items")
 public class OrderItem {
@@ -44,9 +47,6 @@ public class OrderItem {
     @Getter
     @Column(nullable = false)
     private int quantity;
-
-    protected OrderItem() {
-    }
 
     OrderItem(CustomerOrder customerOrder, Book book, int quantity) {
         this.customerOrder = customerOrder;

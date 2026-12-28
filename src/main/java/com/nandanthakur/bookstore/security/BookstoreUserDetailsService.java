@@ -2,20 +2,18 @@ package com.nandanthakur.bookstore.security;
 
 import com.nandanthakur.bookstore.entity.UserAccount;
 import com.nandanthakur.bookstore.repository.UserAccountRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
+@RequiredArgsConstructor
 @Service
 public class BookstoreUserDetailsService implements UserDetailsService {
 
     private final UserAccountRepository userAccountRepository;
-
-    public BookstoreUserDetailsService(UserAccountRepository userAccountRepository) {
-        this.userAccountRepository = userAccountRepository;
-    }
 
     @Override
     public UserDetails loadUserByUsername(String email) {

@@ -6,11 +6,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 
 @Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "books")
 public class Book {
@@ -27,9 +30,6 @@ public class Book {
 
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal price;
-
-    protected Book() {
-    }
 
     public Book(String title, String author, BigDecimal price) {
         this.title = title;

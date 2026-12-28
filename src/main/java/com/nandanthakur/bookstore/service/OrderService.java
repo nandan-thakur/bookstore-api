@@ -11,6 +11,7 @@ import com.nandanthakur.bookstore.exception.ResourceNotFoundException;
 import com.nandanthakur.bookstore.repository.CartRepository;
 import com.nandanthakur.bookstore.repository.OrderRepository;
 import com.nandanthakur.bookstore.repository.UserAccountRepository;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
@@ -21,19 +22,13 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Slf4j
+@RequiredArgsConstructor
 @Service
 public class OrderService {
 
     private final OrderRepository orderRepository;
     private final CartRepository cartRepository;
     private final UserAccountRepository userAccountRepository;
-
-    public OrderService(OrderRepository orderRepository, CartRepository cartRepository,
-                        UserAccountRepository userAccountRepository) {
-        this.orderRepository = orderRepository;
-        this.cartRepository = cartRepository;
-        this.userAccountRepository = userAccountRepository;
-    }
 
     @Transactional
     public OrderResponse placeOrder(String email) {

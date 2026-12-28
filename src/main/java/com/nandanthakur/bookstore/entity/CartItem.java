@@ -10,8 +10,11 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "cart_items", uniqueConstraints = @UniqueConstraint(columnNames = {"cart_id", "book_id"}))
 public class CartItem {
@@ -32,9 +35,6 @@ public class CartItem {
     @Getter
     @Column(nullable = false)
     private int quantity;
-
-    protected CartItem() {
-    }
 
     CartItem(Cart cart, Book book, int quantity) {
         this.cart = cart;

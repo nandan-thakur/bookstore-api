@@ -12,13 +12,16 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "customer_orders")
 public class CustomerOrder {
@@ -43,9 +46,6 @@ public class CustomerOrder {
     @OneToMany(mappedBy = "customerOrder", cascade = CascadeType.ALL)
     @OrderBy("id ASC")
     private List<OrderItem> items = new ArrayList<>();
-
-    protected CustomerOrder() {
-    }
 
     public CustomerOrder(UserAccount owner, Instant createdAt) {
         this.owner = owner;
