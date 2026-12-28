@@ -1,64 +1,45 @@
 # Online Bookstore API
 
-A Java 17 Spring Boot REST API for the online bookstore. The API provides a public book catalog, account registration, JWT authentication, shopping cart and checkout for the separate `bookstore-web` React application.
-
-## Project layout
-
-- `src/main/java/` — Spring Boot application, controllers, services and persistence.
-- `src/main/resources/` — application configuration and sample database contents.
-- `src/test/java/` — backend integration and persistence tests.
-- [ARCHITECTURE.md](ARCHITECTURE.md) — application design and API conventions.
-- [AGENTS.md](AGENTS.md) — development guidelines.
-
-## Prerequisites
-
-- Java 17.
-- Maven is available through the included Maven Wrapper.
+A Java 17 and Spring Boot REST API for the [React bookstore](https://github.com/nandan-thakur/bookstore-web). Visitors can browse the catalog. Registered users can manage a cart, check out and review their orders.
 
 ## Run locally
 
-Open a terminal at the `bookstore-api` repository root and start the API.
+Install JDK 17 and run the commands below from the repository root. The project includes the Maven wrapper and an in-memory H2 database.
 
-```powershell
-.\mvnw.cmd spring-boot:run
-```
+| Task | Windows PowerShell | macOS / Linux |
+| --- | --- | --- |
+| Start the API | `.\mvnw.cmd spring-boot:run` | `./mvnw spring-boot:run` |
+| Build and run tests | `.\mvnw.cmd clean verify` | `./mvnw clean verify` |
 
-The API listens on `http://localhost:8080`. H2 creates the schema and loads the 20 sample books on startup.
+Open [the catalog](http://localhost:8080/api/books) to check that the API is running. [Swagger UI](http://localhost:8080/swagger-ui.html) lists the request and response schemas. The [OpenAPI specification](http://localhost:8080/v3/api-docs) is also available as JSON.
 
-For direct browser requests to `/api/**`, CORS allows one frontend origin. The default is `http://localhost:5173`. Set `FRONTEND_ORIGIN` before starting the API if the frontend runs elsewhere. Use the exact scheme, host and port without a path or wildcard. The React development server can continue to proxy `/api` requests.
+**Restarting the API clears all accounts, carts and orders.** H2 loads 20 sample books from `src/main/resources/data.sql` on startup.
 
-> **Important (in-memory database):** All registered user accounts, shopping carts, and completed orders are stored in memory only. Every time the backend restarts, all runtime data is lost and only the 20 sample books from `data.sql` are reloaded. The HS256 JWT signing key is loaded from `app.jwt.secret` (override `JWT_SECRET` in production; a local-development fallback is configured in `application.yaml`).
+## API reference
 
-Interactive API documentation (Swagger UI) is available at `http://localhost:8080/swagger-ui.html` (OpenAPI spec at `/v3/api-docs`).
+All paths below start with `/api`. The catalog, registration and login are public. Other requests require `Authorization: Bearer <accessToken>`. Tokens expire after one hour. Sign in again to get a new token.
 
-On macOS or Linux, use `./mvnw` in place of `.\mvnw.cmd`.
+| Method | Path | Successful response |
+| --- | --- | --- |
+| GET | `/books?page=0&size=9` | 200 · Books and pagination details |
+| POST | `/auth/register` | 201 · Account ID and email |
+| POST | `/auth/login` | 200 · Access token and user |
+| GET | `/users/me` | 200 · Signed-in user |
+| GET | `/cart` | 200 · Cart items and total |
+| POST | `/cart/items` | 200 · Cart after adding copies |
+| PUT | `/cart/items/{bookId}` | 200 · Cart after replacing the quantity |
+| DELETE | `/cart/items/{bookId}` | 204 · Item removed, no response body |
+| POST | `/orders` | 201 · Saved order and a `Location` header |
+| GET | `/orders` | 200 · Your orders, newest first |
+| GET | `/orders/{orderId}` | 200 · Your saved order summary |
 
-## API
+Catalog pages start at zero. The default page size is 9 and the maximum is 100. Each response includes `items`, `page`, `size`, `totalItems`, `totalPages`, `hasNext` and `hasPrevious`.
 
-| Method | Endpoint | Access | Success |
-| --- | --- | --- | --- |
-| GET | `/api/books` | Public | 200 — paginated books (`page`, `size`, default `0` and `9`) with `items`, `page`, `size`, `totalItems`, `totalPages`, `hasNext` and `hasPrevious` |
-| POST | `/api/auth/register` | Public | 201 — new account ID and email |
-| POST | `/api/auth/login` | Public | 200 — JWT access token and user |
-| GET | `/api/users/me` | Bearer token | 200 — current user ID and email |
-| GET | `/api/cart` | Bearer token | 200 — cart items and total |
-| POST | `/api/cart/items` | Bearer token | 200 — cart after adding a book or increasing its quantity |
-| PUT | `/api/cart/items/{bookId}` | Bearer token | 200 — cart after replacing an item's quantity |
-| DELETE | `/api/cart/items/{bookId}` | Bearer token | 204 — item removed |
-| POST | `/api/orders` | Bearer token | 201 — order confirmation and Location header |
-| GET | `/api/orders` | Bearer token | 200 — the user's saved orders, newest first |
-| GET | `/api/orders/{orderId}` | Bearer token | 200 — the user's saved order summary |
-| GET | `/swagger-ui.html` | Public | 200 — Swagger UI (`springdoc-openapi` `3.3.0`) |
+## Try checkout in PowerShell
 
-Example:
-
-```powershell
-Invoke-RestMethod http://localhost:8080/api/books
-```
+Keep the API running and use a second PowerShell terminal. Run the examples in order. If the account already exists, skip the registration request. Registration requires a valid email and a password of 8–128 characters.
 
 ### Register and sign in
-
-Registration and login accept JSON with `email` and `password`. Use a valid email and a password between 8 and 128 characters for registration. Login returns an `accessToken` and a `user` object containing the account ID and email. Send the access token in the `Authorization: Bearer <token>` header on protected requests.
 
 ```powershell
 $api = 'http://localhost:8080/api'
@@ -73,59 +54,41 @@ $headers = @{ Authorization = "Bearer $($login.accessToken)" }
 Invoke-RestMethod "$api/users/me" -Headers $headers
 ```
 
-Access tokens expire after one hour. When a token expires, sign in again.
+### Add a book and change the quantity
 
-### Manage the shopping cart
-
-Each signed-in user has their own cart. An account starts with an empty cart. Add a book with its `bookId` and a positive integer `quantity` (maximum **10** copies per book). Adding the same book again increases its existing quantity up to the limit. Updating an item sets its quantity explicitly. The API calculates item subtotals and the cart total using the catalog prices.
-
-Use the authorization headers from the login example:
+Adding the same book again increases its quantity. A PUT request sets the new quantity directly. Each book is limited to 10 copies.
 
 ```powershell
 $books = Invoke-RestMethod "$api/books"
-$bookId = $books[0].id
-
-Invoke-RestMethod "$api/cart" -Headers $headers
-$addItem = @{ bookId = $bookId; quantity = 2 } | ConvertTo-Json
-Invoke-RestMethod "$api/cart/items" -Method Post -Headers $headers -ContentType 'application/json' -Body $addItem
-
-$updateItem = @{ quantity = 3 } | ConvertTo-Json
-Invoke-RestMethod "$api/cart/items/$bookId" -Method Put -Headers $headers -ContentType 'application/json' -Body $updateItem
-
-Invoke-RestMethod "$api/cart/items/$bookId" -Method Delete -Headers $headers
+$bookId = $books.items[0].id
+$item = @{ bookId = $bookId; quantity = 2 } | ConvertTo-Json
+Invoke-RestMethod "$api/cart/items" -Method Post -Headers $headers -ContentType 'application/json' -Body $item
+Invoke-RestMethod "$api/cart/items/$bookId" -Method Put -Headers $headers -ContentType 'application/json' -Body '{"quantity":3}'
 Invoke-RestMethod "$api/cart" -Headers $headers
 ```
 
-### Place an order
+The cart should now contain three copies. To remove the book instead, run `Invoke-RestMethod "$api/cart/items/$bookId" -Method Delete -Headers $headers`. Add it again before checking out.
 
-Checkout creates an order from the signed-in user's current cart. The request needs only the bearer token. The response contains an order ID, creation time, items, quantities, unit prices, subtotals and total. The cart is cleared when the order is saved. The stored order can be retrieved again using its ID.
-
-Continuing from the cart example:
+### Place and retrieve the order
 
 ```powershell
-Invoke-RestMethod "$api/cart/items" -Method Post -Headers $headers -ContentType 'application/json' -Body $addItem
 $order = Invoke-RestMethod "$api/orders" -Method Post -Headers $headers
 Invoke-RestMethod "$api/orders/$($order.id)" -Headers $headers
+Invoke-RestMethod "$api/orders" -Headers $headers
 Invoke-RestMethod "$api/cart" -Headers $headers
 ```
 
-Checkout with an empty cart returns HTTP 400. Order retrieval is restricted to the authenticated owner.
+The final request should show an empty cart. Checkout saves the order and clears the cart in one transaction. The order keeps the book details and prices from checkout, even if the catalog changes later.
 
-### Sign out
+## Configuration and troubleshooting
 
-Sign out by clearing the access token on the client. Previously issued tokens remain valid until expiration or an API restart.
+- `FRONTEND_ORIGIN` defaults to `http://localhost:5173`. Set it to the exact frontend origin if the browser calls the API directly from another address. The React development server can proxy `/api` to port 8080.
+- `JWT_SECRET` has a local development default. For other environments, supply a Base64-encoded key that decodes to at least 32 bytes.
+- Check the response's `detail` field when a request fails. Validation errors can also include an `errors` object keyed by field name.
 
-```powershell
-$headers = @{}
-$login = $null
-```
-
-The API returns `400` for invalid input or empty checkout, `401` for invalid credentials or missing, invalid or expired access tokens, `404` for a missing book, cart item or order, and `409` for a duplicate email address. Field validation responses include an `errors` object keyed by field name.
-
-## Run checks
-
-From the repository root:
-
-```powershell
-.\mvnw.cmd verify
-```
+| Status | Common cause |
+| --- | --- |
+| 400 | Invalid input, quantity outside 1–10 or empty cart at checkout |
+| 401 | Invalid credentials or a missing, invalid or expired token |
+| 404 | Unknown book, missing cart item or order unavailable to the caller |
+| 409 | Email already registered |
